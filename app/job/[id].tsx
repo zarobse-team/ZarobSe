@@ -1,18 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
+  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { API_URL } from "../../constants/api";
 
 type UserData = {
@@ -78,6 +83,7 @@ const statusLabels: Record<string, string> = {
 
 export default function JobDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
 
   const [job, setJob] = useState<Job | null>(null);
   const [currentUserId, setCurrentUserId] = useState("");
@@ -121,14 +127,10 @@ export default function JobDetailsScreen() {
 
       const [jobResponse, userResponse] = await Promise.all([
         fetch(`${API_URL}/api/jobs/${id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         }),
         fetch(`${API_URL}/api/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
 
@@ -159,16 +161,13 @@ export default function JobDetailsScreen() {
           const reviewResponse = await fetch(
             `${API_URL}/api/jobs/${id}/review`,
             {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
+              headers: { Authorization: `Bearer ${token}` },
             },
           );
 
           if (reviewResponse.ok) {
             const reviewData =
               (await reviewResponse.json()) as ReviewStatusResponse;
-
             setHasReviewed(reviewData.reviewed);
           } else {
             setHasReviewed(false);
@@ -188,9 +187,7 @@ export default function JobDetailsScreen() {
         const applicationsResponse = await fetch(
           `${API_URL}/api/jobs/${id}/applications`,
           {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
           },
         );
 
@@ -207,9 +204,7 @@ export default function JobDetailsScreen() {
         const applicationResponse = await fetch(
           `${API_URL}/api/jobs/${id}/application`,
           {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
           },
         );
 
@@ -218,9 +213,7 @@ export default function JobDetailsScreen() {
 
         if (applicationResponse.ok) {
           setHasApplied(applicationData.applied);
-
           setApplicationStatus(applicationData.application?.status ?? null);
-
           setApplicationId(applicationData.application?._id ?? null);
         }
       }
@@ -237,7 +230,6 @@ export default function JobDetailsScreen() {
       if (id) {
         fetchData();
       }
-
       setMenuVisible(false);
     }, [id]),
   );
@@ -255,13 +247,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}/apply`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -275,7 +264,6 @@ export default function JobDetailsScreen() {
 
       setHasApplied(true);
       setApplicationStatus("pending");
-
       await fetchData();
 
       Alert.alert("Gotowe", "Zgłoszenie zostało wysłane.");
@@ -300,13 +288,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}/application`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -339,10 +324,7 @@ export default function JobDetailsScreen() {
       "Wycofaj zgłoszenie",
       "Czy na pewno chcesz wycofać swoje zgłoszenie?",
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
+        { text: "Anuluj", style: "cancel" },
         {
           text: "Wycofaj",
           style: "destructive",
@@ -367,14 +349,11 @@ export default function JobDetailsScreen() {
         `${API_URL}/api/jobs/applications/${applicationId}/accept`,
         {
           method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         },
       );
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -387,7 +366,6 @@ export default function JobDetailsScreen() {
       }
 
       Alert.alert("Gotowe", "Kandydat został wybrany.");
-
       await fetchData();
     } catch (error) {
       console.error("Accept application error:", error);
@@ -396,6 +374,7 @@ export default function JobDetailsScreen() {
       setAcceptingApplicationId(null);
     }
   };
+
   const handleAcceptApplication = (
     applicationId: string,
     firstName: string,
@@ -405,10 +384,7 @@ export default function JobDetailsScreen() {
       "Wybierz wykonawcę",
       `Czy na pewno chcesz wybrać ${firstName} ${lastName} do tego zlecenia?`,
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
+        { text: "Anuluj", style: "cancel" },
         {
           text: "Wybierz",
           onPress: () => acceptApplication(applicationId),
@@ -416,11 +392,9 @@ export default function JobDetailsScreen() {
       ],
     );
   };
-
   const startJob = async () => {
     try {
       setStartingJob(true);
-
       const token = await SecureStore.getItemAsync("token");
 
       if (!token) {
@@ -430,13 +404,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}/start`, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -452,7 +423,6 @@ export default function JobDetailsScreen() {
       }
 
       Alert.alert("Gotowe", "Zlecenie zostało rozpoczęte.");
-
       await fetchData();
     } catch (error) {
       console.error("Start job error:", error);
@@ -467,14 +437,8 @@ export default function JobDetailsScreen() {
       "Rozpocznij zlecenie",
       "Czy na pewno chcesz rozpocząć realizację tego zlecenia?",
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
-        {
-          text: "Rozpocznij",
-          onPress: startJob,
-        },
+        { text: "Anuluj", style: "cancel" },
+        { text: "Rozpocznij", onPress: startJob },
       ],
     );
   };
@@ -482,7 +446,6 @@ export default function JobDetailsScreen() {
   const requestCompletion = async () => {
     try {
       setRequestingCompletion(true);
-
       const token = await SecureStore.getItemAsync("token");
 
       if (!token) {
@@ -494,14 +457,11 @@ export default function JobDetailsScreen() {
         `${API_URL}/api/jobs/${id}/request-completion`,
         {
           method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         },
       );
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -517,7 +477,6 @@ export default function JobDetailsScreen() {
       }
 
       Alert.alert("Gotowe", "Zlecenie zostało oznaczone jako wykonane.");
-
       await fetchData();
     } catch (error) {
       console.error("Request completion error:", error);
@@ -532,10 +491,7 @@ export default function JobDetailsScreen() {
       "Oznacz jako wykonane",
       "Czy na pewno zakończyłeś realizację tego zlecenia?",
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
+        { text: "Anuluj", style: "cancel" },
         {
           text: "Oznacz jako wykonane",
           onPress: requestCompletion,
@@ -547,7 +503,6 @@ export default function JobDetailsScreen() {
   const completeJob = async () => {
     try {
       setCompletingJob(true);
-
       const token = await SecureStore.getItemAsync("token");
 
       if (!token) {
@@ -557,13 +512,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}/complete`, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -579,7 +531,6 @@ export default function JobDetailsScreen() {
       }
 
       Alert.alert("Gotowe", "Zlecenie zostało zakończone.");
-
       await fetchData();
     } catch (error) {
       console.error("Complete job error:", error);
@@ -594,14 +545,8 @@ export default function JobDetailsScreen() {
       "Potwierdź zakończenie",
       "Czy potwierdzasz, że zlecenie zostało wykonane?",
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
-        {
-          text: "Potwierdź",
-          onPress: completeJob,
-        },
+        { text: "Anuluj", style: "cancel" },
+        { text: "Potwierdź", onPress: completeJob },
       ],
     );
   };
@@ -609,7 +554,6 @@ export default function JobDetailsScreen() {
   const cancelJob = async () => {
     try {
       setCancellingJob(true);
-
       const token = await SecureStore.getItemAsync("token");
 
       if (!token) {
@@ -619,13 +563,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}/cancel`, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -638,7 +579,6 @@ export default function JobDetailsScreen() {
       }
 
       Alert.alert("Gotowe", "Zlecenie zostało anulowane.");
-
       await fetchData();
     } catch (error) {
       console.error("Cancel job error:", error);
@@ -653,10 +593,7 @@ export default function JobDetailsScreen() {
       "Anuluj zlecenie",
       "Czy na pewno chcesz anulować to zlecenie? Zlecenie pozostanie w historii, ale nie będzie już realizowane.",
       [
-        {
-          text: "Nie",
-          style: "cancel",
-        },
+        { text: "Nie", style: "cancel" },
         {
           text: "Anuluj zlecenie",
           style: "destructive",
@@ -669,7 +606,6 @@ export default function JobDetailsScreen() {
   const deleteJob = async () => {
     try {
       setDeleting(true);
-
       const token = await SecureStore.getItemAsync("token");
 
       if (!token) {
@@ -679,13 +615,10 @@ export default function JobDetailsScreen() {
 
       const response = await fetch(`${API_URL}/api/jobs/${id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       let data;
-
       try {
         data = await response.json();
       } catch {
@@ -718,10 +651,7 @@ export default function JobDetailsScreen() {
       "Usuń zlecenie",
       "Czy na pewno chcesz usunąć to zlecenie? Tej operacji nie można cofnąć.",
       [
-        {
-          text: "Anuluj",
-          style: "cancel",
-        },
+        { text: "Anuluj", style: "cancel" },
         {
           text: "Usuń",
           style: "destructive",
@@ -734,8 +664,9 @@ export default function JobDetailsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+        <StatusBar style="dark" />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color="#527A3A" />
         </View>
       </SafeAreaView>
     );
@@ -744,8 +675,9 @@ export default function JobDetailsScreen() {
   if (!job) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+        <StatusBar style="dark" />
         <View style={styles.loadingContainer}>
-          <Text>Nie udało się pobrać zlecenia.</Text>
+          <Text style={styles.errorText}>Nie udało się pobrać zlecenia.</Text>
         </View>
       </SafeAreaView>
     );
@@ -754,397 +686,572 @@ export default function JobDetailsScreen() {
   const isOwner = job.author?._id === currentUserId;
   const isAssignedWorker = job.assignedTo?._id === currentUserId;
   const isJobParticipant = isOwner || isAssignedWorker;
+  const heroImage = job.images?.[0];
+  const extraImages = job.images?.slice(1) ?? [];
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.container} edges={["left", "right"]}>
+      <StatusBar style="light" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={styles.headerRow}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#1E2A5A" />
-            <Text style={styles.backText}>Wróć</Text>
-          </Pressable>
+        <View style={styles.heroWrapper}>
+          {heroImage ? (
+            <ImageBackground
+              source={{ uri: heroImage }}
+              style={styles.heroImage}
+              imageStyle={styles.heroImageStyle}
+            >
+              <View style={styles.heroShade} />
+
+              <View style={[styles.heroHeader, { paddingTop: insets.top + 8 }]}>
+                <Pressable
+                  style={styles.heroNavButton}
+                  onPress={() => router.back()}
+                >
+                  <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+                </Pressable>
+
+                {isOwner && job.status === "open" && (
+                  <View style={styles.menuWrapper}>
+                    <Pressable
+                      style={styles.heroNavButton}
+                      onPress={() => setMenuVisible((current) => !current)}
+                    >
+                      <Ionicons
+                        name="ellipsis-horizontal"
+                        size={23}
+                        color="#FFFFFF"
+                      />
+                    </Pressable>
+
+                    {menuVisible && (
+                      <View style={styles.dropdownMenu}>
+                        <Pressable
+                          style={styles.menuItem}
+                          onPress={() => {
+                            setMenuVisible(false);
+                            router.push({
+                              pathname: "/job/edit/[id]",
+                              params: { id: job._id },
+                            });
+                          }}
+                        >
+                          <Ionicons
+                            name="create-outline"
+                            size={19}
+                            color="#183D30"
+                          />
+                          <Text style={styles.menuItemText}>Edytuj</Text>
+                        </Pressable>
+
+                        <View style={styles.menuDivider} />
+
+                        <Pressable
+                          style={styles.menuItem}
+                          onPress={handleDelete}
+                          disabled={deleting}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={19}
+                            color="#DC2626"
+                          />
+                          <Text style={styles.deleteMenuText}>Usuń</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.heroBottom}>
+                <View style={styles.heroTags}>
+                  <View style={styles.heroCategory}>
+                    <Text style={styles.heroCategoryText}>{job.category}</Text>
+                  </View>
+
+                  <View style={styles.heroStatus}>
+                    <View style={styles.statusDot} />
+                    <Text style={styles.heroStatusText}>
+                      {statusLabels[job.status] ?? job.status}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.heroTitle}>{job.title}</Text>
+
+                <View style={styles.heroLocation}>
+                  <Ionicons name="location-outline" size={17} color="#FFFFFF" />
+                  <Text style={styles.heroLocationText}>{job.city}</Text>
+                </View>
+              </View>
+            </ImageBackground>
+          ) : (
+            <View style={[styles.heroImage, styles.heroFallback]}>
+              <View style={styles.heroFallbackPattern}>
+                <Ionicons
+                  name="leaf-outline"
+                  size={160}
+                  color="rgba(255,255,255,0.07)"
+                />
+              </View>
+
+              <View style={[styles.heroHeader, { paddingTop: insets.top + 8 }]}>
+                <Pressable
+                  style={styles.heroNavButton}
+                  onPress={() => router.back()}
+                >
+                  <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+                </Pressable>
+
+                {isOwner && job.status === "open" && (
+                  <View style={styles.menuWrapper}>
+                    <Pressable
+                      style={styles.heroNavButton}
+                      onPress={() => setMenuVisible((current) => !current)}
+                    >
+                      <Ionicons
+                        name="ellipsis-horizontal"
+                        size={23}
+                        color="#FFFFFF"
+                      />
+                    </Pressable>
+
+                    {menuVisible && (
+                      <View style={styles.dropdownMenu}>
+                        <Pressable
+                          style={styles.menuItem}
+                          onPress={() => {
+                            setMenuVisible(false);
+                            router.push({
+                              pathname: "/job/edit/[id]",
+                              params: { id: job._id },
+                            });
+                          }}
+                        >
+                          <Ionicons
+                            name="create-outline"
+                            size={19}
+                            color="#183D30"
+                          />
+                          <Text style={styles.menuItemText}>Edytuj</Text>
+                        </Pressable>
+
+                        <View style={styles.menuDivider} />
+
+                        <Pressable
+                          style={styles.menuItem}
+                          onPress={handleDelete}
+                          disabled={deleting}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={19}
+                            color="#DC2626"
+                          />
+                          <Text style={styles.deleteMenuText}>Usuń</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.heroBottom}>
+                <View style={styles.heroTags}>
+                  <View style={styles.heroCategory}>
+                    <Text style={styles.heroCategoryText}>{job.category}</Text>
+                  </View>
+
+                  <View style={styles.heroStatus}>
+                    <View style={styles.statusDot} />
+                    <Text style={styles.heroStatusText}>
+                      {statusLabels[job.status] ?? job.status}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.heroTitle}>{job.title}</Text>
+
+                <View style={styles.heroLocation}>
+                  <Ionicons name="location-outline" size={17} color="#FFFFFF" />
+                  <Text style={styles.heroLocationText}>{job.city}</Text>
+                </View>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.floatingPrice}>
+            <View>
+              <Text style={styles.priceCaption}>BUDŻET ZLECENIA</Text>
+              <Text style={styles.priceValue}>{job.budget} zł</Text>
+            </View>
+
+            <View style={styles.priceIcon}>
+              <Ionicons name="wallet-outline" size={24} color="#183D30" />
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.quickInfoRow}>
+            <View style={styles.quickInfo}>
+              <View style={styles.quickInfoIcon}>
+                <Ionicons name="location-outline" size={18} color="#527A3A" />
+              </View>
+              <View>
+                <Text style={styles.quickInfoLabel}>MIEJSCE</Text>
+                <Text style={styles.quickInfoValue}>{job.city}</Text>
+              </View>
+            </View>
+
+            <View style={styles.quickInfoDivider} />
+
+            <View style={styles.quickInfo}>
+              <View style={styles.quickInfoIcon}>
+                <Ionicons name="time-outline" size={18} color="#527A3A" />
+              </View>
+              <View>
+                <Text style={styles.quickInfoLabel}>STATUS</Text>
+                <Text style={styles.quickInfoValue}>
+                  {statusLabels[job.status] ?? job.status}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {extraImages.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Więcej zdjęć</Text>
+                <Text style={styles.sectionEyebrow}>
+                  {extraImages.length}{" "}
+                  {extraImages.length === 1 ? "ZDJĘCIE" : "ZDJĘCIA"}
+                </Text>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.imagesGallery}
+              >
+                {extraImages.map((imageUrl, index) => (
+                  <Image
+                    key={`${imageUrl}-${index}`}
+                    source={{ uri: imageUrl }}
+                    style={styles.jobImage}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>O tym zleceniu</Text>
+              <Text style={styles.sectionEyebrow}>SZCZEGÓŁY</Text>
+            </View>
+
+            <View style={styles.descriptionWrap}>
+              <Text style={styles.description}>{job.description}</Text>
+            </View>
+          </View>
+          {!isOwner && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Zleceniodawca</Text>
+                <Text style={styles.sectionEyebrow}>AUTOR</Text>
+              </View>
+
+              <Pressable
+                style={styles.personCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/user/[id]",
+                    params: { id: job.author._id },
+                  })
+                }
+              >
+                {job.author?.avatar ? (
+                  <Image
+                    source={{ uri: job.author.avatar }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Ionicons name="person" size={25} color="#527A3A" />
+                  </View>
+                )}
+
+                <View style={styles.personInfo}>
+                  <Text style={styles.personName}>
+                    {job.author?.firstName} {job.author?.lastName}
+                  </Text>
+                  {job.author?.city ? (
+                    <Text style={styles.personCity}>{job.author.city}</Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.personArrow}>
+                  <Ionicons name="chevron-forward" size={18} color="#183D30" />
+                </View>
+              </Pressable>
+            </View>
+          )}
+
+          {job.assignedTo && job.status !== "open" && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Wykonawca</Text>
+                <Text style={styles.sectionEyebrow}>WYBRANA OSOBA</Text>
+              </View>
+
+              <Pressable
+                style={styles.personCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/user/[id]",
+                    params: { id: job.assignedTo!._id },
+                  })
+                }
+              >
+                {job.assignedTo.avatar ? (
+                  <Image
+                    source={{ uri: job.assignedTo.avatar }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Ionicons name="person" size={25} color="#527A3A" />
+                  </View>
+                )}
+
+                <View style={styles.personInfo}>
+                  <Text style={styles.personName}>
+                    {job.assignedTo.firstName} {job.assignedTo.lastName}
+                  </Text>
+
+                  {job.assignedTo.city ? (
+                    <Text style={styles.personCity}>{job.assignedTo.city}</Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.personArrow}>
+                  <Ionicons name="chevron-forward" size={18} color="#183D30" />
+                </View>
+              </Pressable>
+            </View>
+          )}
+
+          {job.assignedTo && job.status !== "open" && isJobParticipant && (
+            <View style={styles.chatSection}>
+              <Pressable
+                style={styles.chatButton}
+                onPress={() =>
+                  router.push({
+                    pathname: "/job/chat/[id]",
+                    params: { id: job._id },
+                  })
+                }
+              >
+                <View style={styles.chatIcon}>
+                  <Ionicons
+                    name="chatbubble-ellipses"
+                    size={23}
+                    color="#183D30"
+                  />
+                </View>
+
+                <View style={styles.chatButtonContent}>
+                  <Text style={styles.chatButtonTitle}>Przejdź do rozmowy</Text>
+                  <Text style={styles.chatButtonSubtitle}>
+                    Ustal szczegóły realizacji z drugą osobą
+                  </Text>
+                </View>
+
+                <Ionicons name="arrow-forward" size={20} color="#183D30" />
+              </Pressable>
+            </View>
+          )}
 
           {isOwner && job.status === "open" && (
-            <View style={styles.menuWrapper}>
-              <Pressable
-                style={styles.menuButton}
-                onPress={() => setMenuVisible((current) => !current)}
-              >
-                <Ionicons
-                  name="ellipsis-horizontal"
-                  size={26}
-                  color="#1E2A5A"
-                />
-              </Pressable>
+            <View style={styles.section}>
+              <View style={styles.sectionHeading}>
+                <Text style={styles.sectionTitle}>Kandydaci</Text>
 
-              {menuVisible && (
-                <View style={styles.dropdownMenu}>
-                  <Pressable
-                    style={styles.menuItem}
-                    onPress={() => {
-                      setMenuVisible(false);
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {applications.length}
+                  </Text>
+                </View>
+              </View>
 
-                      router.push({
-                        pathname: "/job/edit/[id]",
-                        params: {
-                          id: job._id,
-                        },
-                      });
-                    }}
-                  >
-                    <Ionicons name="create-outline" size={20} color="#1F2937" />
-                    <Text style={styles.menuItemText}>Edytuj</Text>
-                  </Pressable>
+              {applications.length > 0 ? (
+                applications.map((application) => (
+                  <View key={application._id} style={styles.applicationCard}>
+                    <Pressable
+                      style={styles.applicantRow}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/user/[id]",
+                          params: { id: application.applicant._id },
+                        })
+                      }
+                    >
+                      {application.applicant.avatar ? (
+                        <Image
+                          source={{ uri: application.applicant.avatar }}
+                          style={styles.applicantAvatar}
+                        />
+                      ) : (
+                        <View style={styles.applicantAvatarPlaceholder}>
+                          <Ionicons name="person" size={22} color="#527A3A" />
+                        </View>
+                      )}
 
-                  <View style={styles.menuDivider} />
+                      <View style={styles.applicantInfo}>
+                        <Text style={styles.applicantName}>
+                          {application.applicant.firstName}{" "}
+                          {application.applicant.lastName}
+                        </Text>
 
-                  <Pressable
-                    style={styles.menuItem}
-                    onPress={handleDelete}
-                    disabled={deleting}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#DC2626" />
-                    <Text style={styles.deleteMenuText}>Usuń</Text>
-                  </Pressable>
+                        {application.applicant.city ? (
+                          <Text style={styles.applicantCity}>
+                            {application.applicant.city}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <Ionicons
+                        name="chevron-forward"
+                        size={19}
+                        color="#91A092"
+                      />
+                    </Pressable>
+
+                    {application.status === "pending" && (
+                      <>
+                        <Pressable
+                          style={styles.applicationChatButton}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/job/chat/[id]",
+                              params: {
+                                id: job._id,
+                                applicationId: application._id,
+                              },
+                            })
+                          }
+                        >
+                          <Ionicons
+                            name="chatbubble-ellipses-outline"
+                            size={18}
+                            color="#355B32"
+                          />
+                          <Text style={styles.applicationChatButtonText}>
+                            Porozmawiaj z kandydatem
+                          </Text>
+                        </Pressable>
+
+                        <Pressable
+                          style={[
+                            styles.selectApplicantButton,
+                            acceptingApplicationId !== null &&
+                              styles.buttonDisabled,
+                          ]}
+                          disabled={acceptingApplicationId !== null}
+                          onPress={() =>
+                            handleAcceptApplication(
+                              application._id,
+                              application.applicant.firstName,
+                              application.applicant.lastName,
+                            )
+                          }
+                        >
+                          <Text style={styles.selectApplicantButtonText}>
+                            {acceptingApplicationId === application._id
+                              ? "Wybieranie..."
+                              : "Wybierz wykonawcę"}
+                          </Text>
+
+                          <Ionicons
+                            name="arrow-forward"
+                            size={18}
+                            color="#183D30"
+                          />
+                        </Pressable>
+                      </>
+                    )}
+                  </View>
+                ))
+              ) : (
+                <View style={styles.emptyCard}>
+                  <View style={styles.emptyIcon}>
+                    <Ionicons name="people-outline" size={27} color="#527A3A" />
+                  </View>
+
+                  <Text style={styles.emptyTitle}>Czekamy na zgłoszenia</Text>
+                  <Text style={styles.emptyText}>
+                    Gdy ktoś zainteresuje się Twoim zleceniem, jego zgłoszenie
+                    pojawi się właśnie tutaj.
+                  </Text>
                 </View>
               )}
             </View>
           )}
-        </View>
 
-        <View style={styles.topRow}>
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>{job.category}</Text>
-          </View>
-
-          <Text style={styles.price}>{job.budget} zł</Text>
-        </View>
-
-        <Text style={styles.title}>{job.title}</Text>
-
-        <View style={styles.metaRow}>
-          <View style={styles.locationRow}>
-            <Ionicons name="location-outline" size={18} color="#64748B" />
-            <Text style={styles.location}>{job.city}</Text>
-          </View>
-
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusText}>
-              {statusLabels[job.status] ?? job.status}
-            </Text>
-          </View>
-        </View>
-
-        {job.images && job.images.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Zdjęcia</Text>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.imagesGallery}
-            >
-              {job.images.map((imageUrl, index) => (
-                <Image
-                  key={`${imageUrl}-${index}`}
-                  source={{
-                    uri: imageUrl,
-                  }}
-                  style={styles.jobImage}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Opis zlecenia</Text>
-
-          <View style={styles.card}>
-            <Text style={styles.description}>{job.description}</Text>
-          </View>
-        </View>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Zleceniodawca</Text>
-
-          <Pressable
-            style={styles.personCard}
-            onPress={() =>
-              router.push({
-                pathname: "/user/[id]",
-                params: {
-                  id: job.author._id,
-                },
-              })
-            }
-          >
-            {job.author?.avatar ? (
-              <Image
-                source={{
-                  uri: job.author.avatar,
-                }}
-                style={styles.avatar}
-              />
-            ) : (
-              <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person" size={28} color="#64748B" />
-              </View>
-            )}
-
-            <View style={styles.personInfo}>
-              <Text style={styles.personName}>
-                {job.author?.firstName} {job.author?.lastName}
-              </Text>
-
-              {job.author?.city ? (
-                <Text style={styles.personCity}>{job.author.city}</Text>
-              ) : null}
-            </View>
-
-            <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
-          </Pressable>
-        </View>
-
-        {job.assignedTo && job.status !== "open" && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Wybrany wykonawca</Text>
-
-            <Pressable
-              style={styles.personCard}
-              onPress={() =>
-                router.push({
-                  pathname: "/user/[id]",
-                  params: {
-                    id: job.assignedTo!._id,
-                  },
-                })
-              }
-            >
-              {job.assignedTo.avatar ? (
-                <Image
-                  source={{
-                    uri: job.assignedTo.avatar,
-                  }}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Ionicons name="person" size={28} color="#64748B" />
-                </View>
-              )}
-
-              <View style={styles.personInfo}>
-                <Text style={styles.personName}>
-                  {job.assignedTo.firstName} {job.assignedTo.lastName}
-                </Text>
-
-                {job.assignedTo.city ? (
-                  <Text style={styles.personCity}>{job.assignedTo.city}</Text>
-                ) : null}
+          {isAssignedWorker && job.status === "assigned" && (
+            <View style={styles.actionCard}>
+              <View style={styles.actionIcon}>
+                <Ionicons name="checkmark-circle" size={28} color="#183D30" />
               </View>
 
-              <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
-            </Pressable>
-          </View>
-        )}
-
-        {job.assignedTo && job.status !== "open" && isJobParticipant && (
-          <View style={styles.chatSection}>
-            <Pressable
-              style={styles.chatButton}
-              onPress={() =>
-                router.push({
-                  pathname: "/job/chat/[id]",
-                  params: {
-                    id: job._id,
-                  },
-                })
-              }
-            >
-              <View style={styles.chatIcon}>
-                <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={23}
-                  color="#2563EB"
-                />
-              </View>
-
-              <View style={styles.chatButtonContent}>
-                <Text style={styles.chatButtonTitle}>Otwórz czat</Text>
-
-                <Text style={styles.chatButtonSubtitle}>
-                  Napisz wiadomość dotyczącą tego zlecenia
-                </Text>
-              </View>
-
-              <Ionicons name="chevron-forward" size={21} color="#94A3B8" />
-            </Pressable>
-          </View>
-        )}
-
-        {isOwner && job.status === "open" && applications.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Kandydaci</Text>
-
-            {applications.map((application) => (
-              <View key={application._id} style={styles.applicationCard}>
-                <Pressable
-                  style={styles.applicantRow}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/user/[id]",
-                      params: {
-                        id: application.applicant._id,
-                      },
-                    })
-                  }
-                >
-                  {application.applicant.avatar ? (
-                    <Image
-                      source={{ uri: application.applicant.avatar }}
-                      style={styles.applicantAvatar}
-                    />
-                  ) : (
-                    <View style={styles.applicantAvatarPlaceholder}>
-                      <Ionicons name="person" size={24} color="#64748B" />
-                    </View>
-                  )}
-
-                  <View style={styles.applicantInfo}>
-                    <Text style={styles.applicantName}>
-                      {application.applicant.firstName}{" "}
-                      {application.applicant.lastName}
-                    </Text>
-
-                    {application.applicant.city ? (
-                      <Text style={styles.applicantCity}>
-                        {application.applicant.city}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
-                </Pressable>
-
-                {application.status === "pending" && (
-                  <>
-                    <Pressable
-                      style={styles.applicationChatButton}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/job/chat/[id]",
-                          params: {
-                            id: job._id,
-                            applicationId: application._id,
-                          },
-                        })
-                      }
-                    >
-                      <Ionicons
-                        name="chatbubble-ellipses-outline"
-                        size={19}
-                        color="#2563EB"
-                      />
-                      <Text style={styles.applicationChatButtonText}>
-                        Napisz wiadomość
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      style={[
-                        styles.selectApplicantButton,
-                        acceptingApplicationId !== null &&
-                          styles.buttonDisabled,
-                      ]}
-                      disabled={acceptingApplicationId !== null}
-                      onPress={() =>
-                        handleAcceptApplication(
-                          application._id,
-                          application.applicant.firstName,
-                          application.applicant.lastName,
-                        )
-                      }
-                    >
-                      <Text style={styles.selectApplicantButtonText}>
-                        {acceptingApplicationId === application._id
-                          ? "Wybieranie..."
-                          : "Wybierz kandydata"}
-                      </Text>
-                    </Pressable>
-                  </>
-                )}
-              </View>
-            ))}
-          </View>
-        )}
-
-        {isOwner && job.status === "open" && applications.length === 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Kandydaci</Text>
-
-            <View style={styles.emptyCard}>
-              <Ionicons name="people-outline" size={32} color="#94A3B8" />
-
-              <Text style={styles.emptyText}>
-                Nikt jeszcze nie zgłosił się do tego zlecenia.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {isAssignedWorker && job.status === "assigned" && (
-          <View style={styles.jobActionSection}>
-            <View style={styles.jobActionCard}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={38}
-                color="#16A34A"
-              />
-
-              <Text style={styles.jobActionTitle}>Zostałeś wybrany</Text>
-
-              <Text style={styles.jobActionText}>
+              <Text style={styles.actionEyebrow}>DOBRE WIEŚCI</Text>
+              <Text style={styles.actionTitle}>To właśnie Ciebie wybrano!</Text>
+              <Text style={styles.actionText}>
                 Zleceniodawca wybrał Cię do realizacji tego zlecenia. Gdy
-                będziesz gotowy, rozpocznij realizację.
+                będziesz gotowy, możesz rozpocząć pracę.
               </Text>
 
               <Pressable
                 style={[
-                  styles.startJobButton,
+                  styles.primaryActionButton,
                   startingJob && styles.buttonDisabled,
                 ]}
                 onPress={handleStartJob}
                 disabled={startingJob}
               >
-                <Text style={styles.startJobButtonText}>
+                <Text style={styles.primaryActionButtonText}>
                   {startingJob ? "Rozpoczynanie..." : "Rozpocznij zlecenie"}
                 </Text>
+                <Ionicons name="arrow-forward" size={19} color="#183D30" />
               </Pressable>
             </View>
-          </View>
-        )}
+          )}
 
-        {isAssignedWorker && job.status === "in_progress" && (
-          <View style={styles.jobActionSection}>
-            <View style={styles.progressCard}>
-              <Ionicons
-                name={
-                  job.completionRequested ? "time-outline" : "hammer-outline"
-                }
-                size={36}
-                color={job.completionRequested ? "#D97706" : "#2563EB"}
-              />
+          {isAssignedWorker && job.status === "in_progress" && (
+            <View style={styles.actionCard}>
+              <View style={styles.actionIcon}>
+                <Ionicons
+                  name={
+                    job.completionRequested
+                      ? "time-outline"
+                      : "construct-outline"
+                  }
+                  size={27}
+                  color="#183D30"
+                />
+              </View>
 
-              <Text style={styles.jobActionTitle}>
+              <Text style={styles.actionEyebrow}>REALIZACJA</Text>
+              <Text style={styles.actionTitle}>
                 {job.completionRequested
                   ? "Czekamy na potwierdzenie"
-                  : "Zlecenie jest w trakcie"}
+                  : "Czas na działanie!"}
               </Text>
-
-              <Text style={styles.jobActionText}>
+              <Text style={styles.actionText}>
                 {job.completionRequested
                   ? "Oznaczyłeś zlecenie jako wykonane. Zleceniodawca musi teraz potwierdzić zakończenie."
                   : "Gdy zakończysz realizację, oznacz zlecenie jako wykonane."}
@@ -1153,379 +1260,1022 @@ export default function JobDetailsScreen() {
               {!job.completionRequested && (
                 <Pressable
                   style={[
-                    styles.completeRequestButton,
+                    styles.primaryActionButton,
                     requestingCompletion && styles.buttonDisabled,
                   ]}
                   onPress={handleRequestCompletion}
                   disabled={requestingCompletion}
                 >
-                  <Text style={styles.completeRequestButtonText}>
+                  <Text style={styles.primaryActionButtonText}>
                     {requestingCompletion
                       ? "Zapisywanie..."
                       : "Oznacz jako wykonane"}
                   </Text>
+                  <Ionicons name="checkmark" size={19} color="#183D30" />
                 </Pressable>
               )}
             </View>
-          </View>
-        )}
-        {isOwner &&
-          job.status === "in_progress" &&
-          !job.completionRequested && (
-            <View style={styles.jobActionSection}>
-              <View style={styles.progressCard}>
-                <Ionicons name="hammer-outline" size={36} color="#2563EB" />
+          )}
 
-                <Text style={styles.jobActionTitle}>
-                  Zlecenie jest w trakcie
-                </Text>
+          {isOwner &&
+            job.status === "in_progress" &&
+            !job.completionRequested && (
+              <View style={styles.actionCard}>
+                <View style={styles.actionIcon}>
+                  <Ionicons
+                    name="construct-outline"
+                    size={27}
+                    color="#183D30"
+                  />
+                </View>
 
-                <Text style={styles.jobActionText}>
-                  Wykonawca realizuje zlecenie. Gdy oznaczy pracę jako wykonana,
+                <Text style={styles.actionEyebrow}>REALIZACJA</Text>
+                <Text style={styles.actionTitle}>Zlecenie jest w trakcie</Text>
+                <Text style={styles.actionText}>
+                  Wykonawca realizuje zlecenie. Gdy oznaczy pracę jako wykonaną,
                   pojawi się tutaj możliwość potwierdzenia zakończenia.
                 </Text>
               </View>
-            </View>
-          )}
+            )}
 
-        {isOwner && job.status === "in_progress" && job.completionRequested && (
-          <View style={styles.jobActionSection}>
-            <View style={styles.completionConfirmCard}>
-              <Ionicons
-                name="checkmark-done-circle-outline"
-                size={40}
-                color="#16A34A"
-              />
-
-              <Text style={styles.jobActionTitle}>
-                Wykonawca zakończył pracę
-              </Text>
-
-              <Text style={styles.jobActionText}>
-                Wykonawca oznaczył zlecenie jako wykonane. Jeśli wszystko się
-                zgadza, potwierdź zakończenie.
-              </Text>
-
-              <Pressable
-                style={[
-                  styles.confirmCompletionButton,
-                  completingJob && styles.buttonDisabled,
-                ]}
-                onPress={handleCompleteJob}
-                disabled={completingJob}
-              >
-                <Text style={styles.confirmCompletionButtonText}>
-                  {completingJob ? "Potwierdzanie..." : "Potwierdź zakończenie"}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {isOwner &&
-          (job.status === "assigned" || job.status === "in_progress") && (
-            <View style={styles.cancelSection}>
-              <Pressable
-                style={[
-                  styles.cancelJobButton,
-                  cancellingJob && styles.buttonDisabled,
-                ]}
-                onPress={handleCancelJob}
-                disabled={cancellingJob}
-              >
-                <Ionicons
-                  name="close-circle-outline"
-                  size={21}
-                  color="#DC2626"
-                />
-
-                <Text style={styles.cancelJobButtonText}>
-                  {cancellingJob ? "Anulowanie..." : "Anuluj zlecenie"}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-
-        {job.status === "cancelled" && (
-          <View style={styles.jobActionSection}>
-            <View style={styles.cancelledCard}>
-              <Ionicons name="close-circle" size={42} color="#DC2626" />
-
-              <Text style={styles.jobActionTitle}>Zlecenie anulowane</Text>
-
-              <Text style={styles.jobActionText}>
-                To zlecenie zostało anulowane przez zleceniodawcę.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {job.status === "completed" && (
-          <View style={styles.jobActionSection}>
-            <View style={styles.completedCard}>
-              <Ionicons name="checkmark-circle" size={42} color="#16A34A" />
-
-              <Text style={styles.jobActionTitle}>Zlecenie zakończone</Text>
-
-              <Text style={styles.jobActionText}>
-                Realizacja tego zlecenia została zakończona i potwierdzona.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {job.status === "completed" && isJobParticipant && (
-          <View style={styles.reviewSection}>
-            <Pressable
-              style={styles.reviewButton}
-              onPress={() =>
-                router.push({
-                  pathname: "/job/review/[id]",
-                  params: {
-                    id: job._id,
-                  },
-                })
-              }
-            >
-              <View style={styles.reviewIcon}>
-                <Ionicons
-                  name={hasReviewed ? "star" : "star-outline"}
-                  size={24}
-                  color="#F59E0B"
-                />
-              </View>
-
-              <View style={styles.reviewButtonContent}>
-                <Text style={styles.reviewButtonTitle}>
-                  {hasReviewed ? "Zobacz swoją opinię" : "Wystaw opinię"}
-                </Text>
-
-                <Text style={styles.reviewButtonSubtitle}>
-                  {hasReviewed
-                    ? "Opinia dla tego zlecenia została już wystawiona"
-                    : isOwner
-                      ? "Oceń współpracę z wykonawcą"
-                      : "Oceń współpracę ze zleceniodawcą"}
-                </Text>
-              </View>
-
-              <Ionicons name="chevron-forward" size={21} color="#94A3B8" />
-            </Pressable>
-          </View>
-        )}
-
-        {!isOwner && (
-          <View style={styles.applicationSection}>
-            {hasApplied && applicationStatus === "pending" && (
-              <>
-                <View style={styles.applicationMessageBox}>
-                  <Ionicons name="time-outline" size={28} color="#D97706" />
-
-                  <View style={styles.applicationMessageContent}>
-                    <Text style={styles.applicationPendingTitle}>
-                      Oczekuje na decyzję
-                    </Text>
-
-                    <Text style={styles.applicationMessageText}>
-                      Twoje zgłoszenie zostało wysłane. Zleceniodawca nie wybrał
-                      jeszcze wykonawcy.
-                    </Text>
-                  </View>
+          {isOwner &&
+            job.status === "in_progress" &&
+            job.completionRequested && (
+              <View style={styles.actionCard}>
+                <View style={styles.actionIcon}>
+                  <Ionicons
+                    name="checkmark-done-circle"
+                    size={28}
+                    color="#183D30"
+                  />
                 </View>
-                {applicationId && (
-                  <Pressable
-                    style={styles.chatButton}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/job/chat/[id]",
-                        params: {
-                          id: job._id,
-                          applicationId: applicationId,
-                        },
-                      })
-                    }
-                  >
-                    <View style={styles.chatIcon}>
-                      <Ionicons
-                        name="chatbubble-ellipses-outline"
-                        size={23}
-                        color="#2563EB"
-                      />
-                    </View>
 
-                    <View style={styles.chatButtonContent}>
-                      <Text style={styles.chatButtonTitle}>Otwórz czat</Text>
-
-                      <Text style={styles.chatButtonSubtitle}>
-                        Napisz wiadomość do zleceniodawcy
-                      </Text>
-                    </View>
-
-                    <Ionicons
-                      name="chevron-forward"
-                      size={21}
-                      color="#94A3B8"
-                    />
-                  </Pressable>
-                )}
+                <Text style={styles.actionEyebrow}>DO POTWIERDZENIA</Text>
+                <Text style={styles.actionTitle}>Praca została wykonana</Text>
+                <Text style={styles.actionText}>
+                  Wykonawca oznaczył zlecenie jako wykonane. Jeśli wszystko się
+                  zgadza, potwierdź zakończenie.
+                </Text>
 
                 <Pressable
                   style={[
-                    styles.withdrawButton,
-                    withdrawing && styles.buttonDisabled,
+                    styles.primaryActionButton,
+                    completingJob && styles.buttonDisabled,
                   ]}
-                  disabled={withdrawing}
-                  onPress={handleWithdrawApplication}
+                  onPress={handleCompleteJob}
+                  disabled={completingJob}
                 >
-                  <Text style={styles.withdrawButtonText}>
-                    {withdrawing ? "Wycofywanie..." : "Wycofaj zgłoszenie"}
+                  <Text style={styles.primaryActionButtonText}>
+                    {completingJob
+                      ? "Potwierdzanie..."
+                      : "Potwierdź zakończenie"}
                   </Text>
+                  <Ionicons name="checkmark-done" size={19} color="#183D30" />
                 </Pressable>
-              </>
+              </View>
             )}
 
-            {hasApplied &&
-              applicationStatus === "accepted" &&
-              !isAssignedWorker && (
+          {isOwner &&
+            (job.status === "assigned" || job.status === "in_progress") && (
+              <View style={styles.cancelSection}>
+                <Pressable
+                  style={[
+                    styles.cancelJobButton,
+                    cancellingJob && styles.buttonDisabled,
+                  ]}
+                  onPress={handleCancelJob}
+                  disabled={cancellingJob}
+                >
+                  <Ionicons
+                    name="close-circle-outline"
+                    size={19}
+                    color="#C24141"
+                  />
+                  <Text style={styles.cancelJobButtonText}>
+                    {cancellingJob ? "Anulowanie..." : "Anuluj zlecenie"}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+          {job.status === "cancelled" && (
+            <View style={styles.actionCard}>
+              <View style={styles.actionIcon}>
+                <Ionicons
+                  name="close-circle-outline"
+                  size={28}
+                  color="#C24141"
+                />
+              </View>
+              <Text style={styles.actionTitle}>Zlecenie anulowane</Text>
+              <Text style={styles.actionText}>
+                To zlecenie zostało anulowane przez zleceniodawcę.
+              </Text>
+            </View>
+          )}
+
+          {job.status === "completed" && (
+            <View style={styles.actionCard}>
+              <View style={styles.actionIcon}>
+                <Ionicons name="checkmark-circle" size={28} color="#527A3A" />
+              </View>
+              <Text style={styles.actionTitle}>Zlecenie zakończone</Text>
+              <Text style={styles.actionText}>
+                Realizacja tego zlecenia została zakończona i potwierdzona.
+              </Text>
+            </View>
+          )}
+
+          {job.status === "completed" && isJobParticipant && (
+            <View style={styles.reviewSection}>
+              <Pressable
+                style={styles.reviewButton}
+                onPress={() =>
+                  router.push({
+                    pathname: "/job/review/[id]",
+                    params: { id: job._id },
+                  })
+                }
+              >
+                <View style={styles.reviewIcon}>
+                  <Ionicons
+                    name={hasReviewed ? "star" : "star-outline"}
+                    size={23}
+                    color="#A97816"
+                  />
+                </View>
+
+                <View style={styles.reviewButtonContent}>
+                  <Text style={styles.reviewButtonTitle}>
+                    {hasReviewed ? "Zobacz swoją opinię" : "Wystaw opinię"}
+                  </Text>
+                  <Text style={styles.reviewButtonSubtitle}>
+                    {hasReviewed
+                      ? "Opinia dla tego zlecenia została już wystawiona"
+                      : isOwner
+                        ? "Oceń współpracę z wykonawcą"
+                        : "Oceń współpracę ze zleceniodawcą"}
+                  </Text>
+                </View>
+
+                <Ionicons name="chevron-forward" size={20} color="#91A092" />
+              </Pressable>
+            </View>
+          )}
+
+          {!isOwner && (
+            <View style={styles.applicationSection}>
+              {hasApplied && applicationStatus === "pending" && (
+                <>
+                  <View style={styles.applicationMessageBox}>
+                    <View style={styles.applicationStatusIcon}>
+                      <Ionicons name="time-outline" size={23} color="#A97816" />
+                    </View>
+
+                    <View style={styles.applicationMessageContent}>
+                      <Text style={styles.applicationPendingTitle}>
+                        Zgłoszenie wysłane
+                      </Text>
+                      <Text style={styles.applicationMessageText}>
+                        Zleceniodawca jeszcze nie podjął decyzji. Możesz
+                        skontaktować się z nim przez czat.
+                      </Text>
+                    </View>
+                  </View>
+
+                  {applicationId && (
+                    <Pressable
+                      style={styles.chatButton}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/job/chat/[id]",
+                          params: {
+                            id: job._id,
+                            applicationId: applicationId,
+                          },
+                        })
+                      }
+                    >
+                      <View style={styles.chatIcon}>
+                        <Ionicons
+                          name="chatbubble-ellipses"
+                          size={23}
+                          color="#183D30"
+                        />
+                      </View>
+
+                      <View style={styles.chatButtonContent}>
+                        <Text style={styles.chatButtonTitle}>
+                          Napisz do zleceniodawcy
+                        </Text>
+                        <Text style={styles.chatButtonSubtitle}>
+                          Otwórz rozmowę dotyczącą tego zgłoszenia
+                        </Text>
+                      </View>
+
+                      <Ionicons
+                        name="arrow-forward"
+                        size={20}
+                        color="#183D30"
+                      />
+                    </Pressable>
+                  )}
+
+                  <Pressable
+                    style={[
+                      styles.withdrawButton,
+                      withdrawing && styles.buttonDisabled,
+                    ]}
+                    disabled={withdrawing}
+                    onPress={handleWithdrawApplication}
+                  >
+                    <Text style={styles.withdrawButtonText}>
+                      {withdrawing ? "Wycofywanie..." : "Wycofaj zgłoszenie"}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+
+              {hasApplied &&
+                applicationStatus === "accepted" &&
+                !isAssignedWorker && (
+                  <View style={styles.applicationMessageBox}>
+                    <View style={styles.applicationStatusIcon}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={23}
+                        color="#527A3A"
+                      />
+                    </View>
+
+                    <View style={styles.applicationMessageContent}>
+                      <Text style={styles.applicationAcceptedTitle}>
+                        Zostałeś wybrany
+                      </Text>
+                      <Text style={styles.applicationMessageText}>
+                        Zleceniodawca wybrał Twoje zgłoszenie.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+              {hasApplied && applicationStatus === "rejected" && (
                 <View style={styles.applicationMessageBox}>
-                  <Ionicons name="checkmark-circle" size={30} color="#16A34A" />
+                  <View style={styles.applicationStatusIcon}>
+                    <Ionicons
+                      name="close-circle-outline"
+                      size={23}
+                      color="#C24141"
+                    />
+                  </View>
 
                   <View style={styles.applicationMessageContent}>
-                    <Text style={styles.applicationAcceptedTitle}>
-                      Zostałeś wybrany
+                    <Text style={styles.applicationRejectedTitle}>
+                      Tym razem się nie udało
                     </Text>
-
                     <Text style={styles.applicationMessageText}>
-                      Zleceniodawca wybrał Twoje zgłoszenie.
+                      Zleceniodawca zdecydował się na innego wykonawcę.
                     </Text>
                   </View>
                 </View>
               )}
 
-            {hasApplied && applicationStatus === "rejected" && (
-              <View style={styles.applicationMessageBox}>
-                <Ionicons
-                  name="close-circle-outline"
-                  size={30}
-                  color="#DC2626"
-                />
-
-                <View style={styles.applicationMessageContent}>
-                  <Text style={styles.applicationRejectedTitle}>
-                    Nie wybrano Twojego zgłoszenia
+              {!hasApplied && job.status === "open" && (
+                <View style={styles.applyArea}>
+                  <Text style={styles.applyEyebrow}>ZAINTERESOWANY?</Text>
+                  <Text style={styles.applyTitle}>
+                    To może być coś dla Ciebie.
                   </Text>
 
-                  <Text style={styles.applicationMessageText}>
-                    Zleceniodawca zdecydował się na innego wykonawcę.
-                  </Text>
+                  <Pressable
+                    style={[
+                      styles.applyButton,
+                      applying && styles.buttonDisabled,
+                    ]}
+                    onPress={handleApply}
+                    disabled={applying}
+                  >
+                    <Text style={styles.applyButtonText}>
+                      {applying ? "Wysyłanie..." : "Zgłoś się do zlecenia"}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={20} color="#183D30" />
+                  </Pressable>
                 </View>
-              </View>
-            )}
-
-            {!hasApplied && job.status === "open" && (
-              <Pressable
-                style={[styles.applyButton, applying && styles.buttonDisabled]}
-                onPress={handleApply}
-                disabled={applying}
-              >
-                <Text style={styles.applyButtonText}>
-                  {applying ? "Wysyłanie..." : "Zgłoś się do zlecenia"}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-        )}
+              )}
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F5F7F0",
   },
-
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
-
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 60,
-  },
-
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 24,
-    zIndex: 10,
-  },
-
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  backText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E2A5A",
-  },
-
-  menuWrapper: {
-    position: "relative",
-    zIndex: 20,
-  },
-
-  menuButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
-
-  applicationChatButton: {
-    marginTop: 14,
-    backgroundColor: "#EFF6FF",
-    paddingVertical: 13,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-  },
-
-  applicationChatButtonText: {
-    color: "#2563EB",
+  errorText: {
+    color: "#183D30",
     fontSize: 15,
     fontWeight: "700",
   },
-
-  dropdownMenu: {
-    position: "absolute",
-    top: 48,
-    right: 0,
-    width: 150,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingVertical: 6,
-    zIndex: 100,
+  scrollContent: {
+    paddingBottom: 45,
   },
 
+  heroWrapper: {
+    position: "relative",
+    marginBottom: 20,
+  },
+  heroImage: {
+    height: 500,
+    width: "100%",
+    justifyContent: "space-between",
+    overflow: "visible",
+    backgroundColor: "#F5F7F0",
+  },
+  heroImageStyle: {
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+  },
+  heroShade: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(8, 29, 21, 0.37)",
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+  },
+  heroFallback: {
+    backgroundColor: "#183D30",
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+    overflow: "hidden",
+  },
+  heroFallbackPattern: {
+    position: "absolute",
+    right: -28,
+    top: 95,
+    transform: [{ rotate: "-18deg" }],
+  },
+  heroHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    zIndex: 10,
+  },
+  heroNavButton: {
+    width: 45,
+    height: 45,
+    borderRadius: 16,
+    backgroundColor: "rgba(13, 39, 29, 0.48)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.23)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroBottom: {
+    paddingHorizontal: 22,
+    paddingBottom: 49,
+  },
+  heroTags: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 13,
+  },
+  heroCategory: {
+    backgroundColor: "#C5E86C",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  heroCategoryText: {
+    color: "#183D30",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  heroStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#C5E86C",
+  },
+  heroStatusText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "900",
+    letterSpacing: -0.8,
+    textShadowColor: "rgba(0,0,0,0.2)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 5,
+  },
+  heroLocation: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+  },
+  heroLocationText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+
+  floatingPrice: {
+    position: "absolute",
+    right: 20,
+    bottom: -8,
+    minWidth: 190,
+    backgroundColor: "#C5E86C",
+    borderRadius: 19,
+    paddingHorizontal: 17,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 15,
+    borderWidth: 3,
+    borderColor: "#F5F7F0",
+    shadowColor: "#183D30",
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.17,
+    shadowRadius: 12,
+    elevation: 7,
+  },
+  priceCaption: {
+    fontSize: 9,
+    letterSpacing: 1.1,
+    fontWeight: "900",
+    color: "#527A3A",
+  },
+  priceValue: {
+    marginTop: 1,
+    fontSize: 25,
+    lineHeight: 30,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  priceIcon: {
+    width: 39,
+    height: 39,
+    borderRadius: 13,
+    backgroundColor: "rgba(255,255,255,0.43)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  content: {
+    paddingHorizontal: 20,
+  },
+  quickInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    paddingVertical: 15,
+    paddingHorizontal: 13,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+    marginBottom: 7,
+  },
+  quickInfo: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  quickInfoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickInfoLabel: {
+    fontSize: 9,
+    letterSpacing: 0.8,
+    fontWeight: "900",
+    color: "#91A092",
+  },
+  quickInfoValue: {
+    marginTop: 3,
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  quickInfoDivider: {
+    width: 1,
+    height: 34,
+    backgroundColor: "#E8EDE3",
+    marginHorizontal: 10,
+  },
+  section: {
+    marginTop: 25,
+  },
+  sectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: "900",
+    letterSpacing: -0.35,
+    color: "#183D30",
+  },
+  sectionEyebrow: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.9,
+    color: "#9AA697",
+    marginLeft: "auto",
+  },
+
+  imagesGallery: {
+    gap: 11,
+    paddingRight: 20,
+  },
+  jobImage: {
+    width: 215,
+    height: 155,
+    borderRadius: 19,
+    backgroundColor: "#E9EFDF",
+  },
+
+  descriptionWrap: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    paddingHorizontal: 17,
+    paddingVertical: 17,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  description: {
+    fontSize: 14,
+    lineHeight: 23,
+    color: "#425348",
+  },
+
+  personCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    padding: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  avatar: {
+    width: 51,
+    height: 51,
+    borderRadius: 17,
+    backgroundColor: "#E9EFDF",
+  },
+  avatarPlaceholder: {
+    width: 51,
+    height: 51,
+    borderRadius: 17,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  personInfo: {
+    flex: 1,
+  },
+  personName: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  personCity: {
+    marginTop: 4,
+    fontSize: 12,
+    color: "#899587",
+  },
+  personArrow: {
+    width: 35,
+    height: 35,
+    borderRadius: 12,
+    backgroundColor: "#F0F4E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  chatSection: {
+    marginTop: 19,
+  },
+  chatButton: {
+    backgroundColor: "#183D30",
+    borderRadius: 20,
+    padding: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    shadowColor: "#183D30",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.13,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  chatIcon: {
+    width: 45,
+    height: 45,
+    borderRadius: 15,
+    backgroundColor: "#C5E86C",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chatButtonContent: {
+    flex: 1,
+  },
+  chatButtonTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+  chatButtonSubtitle: {
+    marginTop: 4,
+    fontSize: 11,
+    lineHeight: 16,
+    color: "#D0DDCE",
+  },
+
+  countBadge: {
+    minWidth: 25,
+    height: 25,
+    paddingHorizontal: 7,
+    borderRadius: 9,
+    backgroundColor: "#C5E86C",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  applicationCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    padding: 14,
+    marginBottom: 11,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  applicantRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  applicantAvatar: {
+    width: 47,
+    height: 47,
+    borderRadius: 16,
+    backgroundColor: "#E9EFDF",
+  },
+  applicantAvatarPlaceholder: {
+    width: 47,
+    height: 47,
+    borderRadius: 16,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  applicantInfo: {
+    flex: 1,
+    marginLeft: 11,
+  },
+  applicantName: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  applicantCity: {
+    fontSize: 11,
+    color: "#899587",
+    marginTop: 3,
+  },
+  applicationChatButton: {
+    marginTop: 13,
+    backgroundColor: "#F0F4E9",
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#E1E9D8",
+  },
+  applicationChatButtonText: {
+    color: "#355B32",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  selectApplicantButton: {
+    marginTop: 9,
+    backgroundColor: "#C5E86C",
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  selectApplicantButtonText: {
+    color: "#183D30",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    padding: 22,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  emptyIcon: {
+    width: 53,
+    height: 53,
+    borderRadius: 18,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: {
+    marginTop: 12,
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  emptyText: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 19,
+    color: "#849184",
+    textAlign: "center",
+  },
+
+  actionCard: {
+    marginTop: 24,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 23,
+    padding: 21,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  actionIcon: {
+    width: 57,
+    height: 57,
+    borderRadius: 19,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionEyebrow: {
+    marginTop: 13,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+    color: "#8B9A83",
+  },
+  actionTitle: {
+    marginTop: 7,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "900",
+    color: "#183D30",
+    textAlign: "center",
+  },
+  actionText: {
+    marginTop: 8,
+    fontSize: 13,
+    lineHeight: 20,
+    color: "#718075",
+    textAlign: "center",
+  },
+  primaryActionButton: {
+    width: "100%",
+    marginTop: 19,
+    backgroundColor: "#C5E86C",
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    borderRadius: 15,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 9,
+  },
+  primaryActionButtonText: {
+    color: "#183D30",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  cancelSection: {
+    marginTop: 14,
+  },
+  cancelJobButton: {
+    borderWidth: 1,
+    borderColor: "#EBCFCB",
+    backgroundColor: "#FFF8F7",
+    borderRadius: 15,
+    paddingVertical: 13,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  cancelJobButtonText: {
+    color: "#C24141",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  reviewSection: {
+    marginTop: 19,
+  },
+  reviewButton: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#F1E4B8",
+  },
+  reviewIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#FFF7DE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reviewButtonContent: {
+    flex: 1,
+    marginLeft: 12,
+    marginRight: 8,
+  },
+  reviewButtonTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  reviewButtonSubtitle: {
+    marginTop: 3,
+    fontSize: 11,
+    lineHeight: 16,
+    color: "#849184",
+  },
+
+  applicationSection: {
+    marginTop: 27,
+  },
+  applicationMessageBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 11,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 13,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+  },
+  applicationStatusIcon: {
+    width: 39,
+    height: 39,
+    borderRadius: 13,
+    backgroundColor: "#F0F4E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  applicationMessageContent: {
+    flex: 1,
+  },
+  applicationPendingTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#A97816",
+  },
+  applicationAcceptedTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#527A3A",
+  },
+  applicationRejectedTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#C24141",
+  },
+  applicationMessageText: {
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#718075",
+  },
+  applyArea: {
+    backgroundColor: "#183D30",
+    borderRadius: 22,
+    padding: 19,
+    marginTop: 3,
+  },
+  applyEyebrow: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.3,
+    color: "#C5E86C",
+  },
+  applyTitle: {
+    marginTop: 7,
+    fontSize: 19,
+    lineHeight: 25,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+  applyButton: {
+    marginTop: 17,
+    backgroundColor: "#C5E86C",
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    borderRadius: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+  },
+  applyButtonText: {
+    color: "#183D30",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  withdrawButton: {
+    borderWidth: 1,
+    borderColor: "#EBCFCB",
+    backgroundColor: "#FFF8F7",
+    paddingVertical: 13,
+    borderRadius: 15,
+    alignItems: "center",
+  },
+  withdrawButtonText: {
+    color: "#C24141",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  buttonDisabled: {
+    opacity: 0.55,
+  },
+  menuWrapper: {
+    position: "relative",
+    zIndex: 30,
+  },
+  dropdownMenu: {
+    position: "absolute",
+    top: 52,
+    right: 0,
+    width: 155,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: "#E5EADF",
+    paddingVertical: 6,
+    zIndex: 100,
+    shadowColor: "#183D30",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 13,
+    elevation: 7,
+  },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -1533,511 +2283,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-
   menuItemText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1F2937",
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#183D30",
   },
-
   deleteMenuText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 14,
+    fontWeight: "800",
     color: "#DC2626",
   },
-
   menuDivider: {
     height: 1,
-    backgroundColor: "#F1F5F9",
-  },
-
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  categoryBadge: {
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-
-  categoryText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#2563EB",
-  },
-
-  price: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#16A34A",
-  },
-
-  title: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginTop: 20,
-  },
-
-  metaRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 12,
-  },
-
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-
-  location: {
-    fontSize: 15,
-    color: "#64748B",
-    fontWeight: "600",
-  },
-
-  statusBadge: {
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-
-  statusText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2563EB",
-  },
-
-  imagesGallery: {
-    gap: 12,
-    paddingRight: 24,
-  },
-
-  jobImage: {
-    width: 260,
-    height: 190,
-    borderRadius: 18,
-    backgroundColor: "#E2E8F0",
-  },
-
-  section: {
-    marginTop: 30,
-  },
-
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1E2A5A",
-    marginBottom: 12,
-  },
-
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
-  },
-
-  description: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: "#334155",
-  },
-
-  personCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-
-  personInfo: {
-    flex: 1,
-  },
-
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-  },
-
-  avatarPlaceholder: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#E2E8F0",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  personName: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-
-  personCity: {
-    fontSize: 14,
-    color: "#64748B",
-    marginTop: 4,
-  },
-
-  chatSection: {
-    marginTop: 18,
-  },
-
-  chatButton: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#DBEAFE",
-  },
-
-  chatIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  chatButtonContent: {
-    flex: 1,
-    marginLeft: 12,
-    marginRight: 8,
-  },
-
-  chatButtonTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-
-  chatButtonSubtitle: {
-    marginTop: 3,
-    fontSize: 12,
-    lineHeight: 17,
-    color: "#64748B",
-  },
-
-  reviewSection: {
-    marginTop: 18,
-  },
-
-  reviewButton: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-  },
-
-  reviewIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: "#FFFBEB",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  reviewButtonContent: {
-    flex: 1,
-    marginLeft: 12,
-    marginRight: 8,
-  },
-
-  reviewButtonTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-
-  reviewButtonSubtitle: {
-    marginTop: 3,
-    fontSize: 12,
-    lineHeight: 17,
-    color: "#64748B",
-  },
-
-  applicationCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
-  },
-
-  applicantRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  applicantAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-  },
-
-  applicantAvatarPlaceholder: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#E2E8F0",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  applicantInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-
-  applicantName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-
-  applicantCity: {
-    fontSize: 14,
-    color: "#64748B",
-    marginTop: 3,
-  },
-
-  selectApplicantButton: {
-    marginTop: 14,
-    backgroundColor: "#2563EB",
-    paddingVertical: 13,
-    borderRadius: 14,
-    alignItems: "center",
-  },
-
-  selectApplicantButtonText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  emptyCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 22,
-    alignItems: "center",
-  },
-
-  emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: "#64748B",
-    textAlign: "center",
-  },
-
-  applicationSection: {
-    marginTop: 32,
-  },
-
-  applicationMessageBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
-  },
-
-  applicationMessageContent: {
-    flex: 1,
-  },
-
-  applicationPendingTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#D97706",
-  },
-
-  applicationAcceptedTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#16A34A",
-  },
-
-  applicationRejectedTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#DC2626",
-  },
-
-  applicationMessageText: {
-    marginTop: 4,
-    fontSize: 14,
-    lineHeight: 20,
-    color: "#64748B",
-  },
-
-  applyButton: {
-    backgroundColor: "#2563EB",
-    paddingVertical: 18,
-    borderRadius: 18,
-    alignItems: "center",
-  },
-
-  applyButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  withdrawButton: {
-    borderWidth: 1,
-    borderColor: "#DC2626",
-    paddingVertical: 16,
-    borderRadius: 18,
-    alignItems: "center",
-  },
-
-  withdrawButtonText: {
-    color: "#DC2626",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  jobActionSection: {
-    marginTop: 30,
-  },
-
-  jobActionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-
-  progressCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-
-  completionConfirmCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-
-  completedCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-
-  cancelledCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-
-  jobActionTitle: {
-    marginTop: 10,
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#0F172A",
-    textAlign: "center",
-  },
-
-  jobActionText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 20,
-    color: "#64748B",
-    textAlign: "center",
-  },
-
-  startJobButton: {
-    width: "100%",
-    marginTop: 18,
-    backgroundColor: "#16A34A",
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: "center",
-  },
-
-  startJobButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  completeRequestButton: {
-    width: "100%",
-    marginTop: 18,
-    backgroundColor: "#2563EB",
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: "center",
-  },
-
-  completeRequestButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  confirmCompletionButton: {
-    width: "100%",
-    marginTop: 18,
-    backgroundColor: "#16A34A",
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: "center",
-  },
-
-  confirmCompletionButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  cancelSection: {
-    marginTop: 18,
-  },
-
-  cancelJobButton: {
-    borderWidth: 1,
-    borderColor: "#DC2626",
-    borderRadius: 16,
-    paddingVertical: 15,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  cancelJobButtonText: {
-    color: "#DC2626",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  buttonDisabled: {
-    opacity: 0.55,
+    backgroundColor: "#EEF1E9",
   },
 });
