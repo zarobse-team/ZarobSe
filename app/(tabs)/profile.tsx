@@ -32,6 +32,9 @@ export default function ProfileScreen() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [averageRating, setAverageRating] = useState(0);
+  const [reviewsCount, setReviewsCount] = useState(0);
+
   const fetchProfile = async () => {
     try {
       setLoading(true);
@@ -58,6 +61,32 @@ export default function ProfileScreen() {
       }
 
       setUser(data);
+
+      // Pobieranie średniej oceny i liczby opinii.
+      try {
+        const reviewsResponse = await fetch(
+          `${API_URL}/api/users/${data._id}/reviews`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+
+        if (reviewsResponse.ok) {
+          const reviewsData = await reviewsResponse.json();
+
+          setAverageRating(Number(reviewsData.averageRating) || 0);
+          setReviewsCount(Number(reviewsData.reviewsCount) || 0);
+        } else {
+          setAverageRating(0);
+          setReviewsCount(0);
+        }
+      } catch (reviewsError) {
+        console.error("Profile reviews error:", reviewsError);
+        setAverageRating(0);
+        setReviewsCount(0);
+      }
     } catch (error) {
       console.error("Profile error:", error);
       Alert.alert("Błąd połączenia", "Nie udało się połączyć z backendem.");
@@ -121,6 +150,14 @@ export default function ProfileScreen() {
   const initials =
     `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
 
+  const reviewWord =
+    reviewsCount === 1
+      ? "opinia"
+      : [2, 3, 4].includes(reviewsCount % 10) &&
+          ![12, 13, 14].includes(reviewsCount % 100)
+        ? "opinie"
+        : "opinii";
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScrollView
@@ -171,6 +208,26 @@ export default function ProfileScreen() {
                 <Text style={styles.profileLocationText}>
                   {user.city || "Nie podano miejscowości"}
                 </Text>
+              </View>
+
+              {/* OCENA UŻYTKOWNIKA */}
+
+              <View style={styles.profileRatingRow}>
+                <Ionicons name="star" size={16} color="#F5C451" />
+
+                {reviewsCount > 0 ? (
+                  <>
+                    <Text style={styles.profileRatingText}>
+                      {averageRating.toFixed(1).replace(".", ",")}/5
+                    </Text>
+
+                    <Text style={styles.profileReviewsText}>
+                      · {reviewsCount} {reviewWord}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={styles.profileReviewsText}>Brak ocen</Text>
+                )}
               </View>
             </View>
           </View>
@@ -555,6 +612,25 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#D0DDCB",
     flexShrink: 1,
+  },
+
+  profileRatingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 9,
+  },
+
+  profileRatingText: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+
+  profileReviewsText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#D0DDCB",
   },
 
   profileCardDivider: {

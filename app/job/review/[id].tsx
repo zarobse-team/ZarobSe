@@ -6,17 +6,19 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
-
 import { API_URL } from "../../../constants/api";
 
 type ReviewStatusResponse = {
@@ -40,6 +42,7 @@ export default function JobReviewScreen() {
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const [existingRating, setExistingRating] = useState<number | null>(null);
   const [existingComment, setExistingComment] = useState("");
+  const [commentFocused, setCommentFocused] = useState(false);
 
   const fetchReviewStatus = async () => {
     try {
@@ -79,7 +82,6 @@ export default function JobReviewScreen() {
       }
     } catch (error) {
       console.error("Fetch review status error:", error);
-
       Alert.alert("Błąd", "Nie udało się połączyć z backendem.");
     } finally {
       setLoading(false);
@@ -93,6 +95,11 @@ export default function JobReviewScreen() {
   }, [id]);
 
   const submitReview = async () => {
+    if (submitting) return;
+
+    Keyboard.dismiss();
+    setCommentFocused(false);
+
     if (rating < 1 || rating > 5) {
       Alert.alert("Wybierz ocenę", "Wybierz od 1 do 5 gwiazdek.");
       return;
@@ -138,7 +145,11 @@ export default function JobReviewScreen() {
         return;
       }
 
-      Alert.alert("Gotowe", "Opinia została wystawiona.", [
+      setAlreadyReviewed(true);
+      setExistingRating(rating);
+      setExistingComment(comment.trim());
+
+      Alert.alert("Gotowe!", "Twoja opinia została wystawiona.", [
         {
           text: "OK",
           onPress: () => router.back(),
@@ -146,18 +157,47 @@ export default function JobReviewScreen() {
       ]);
     } catch (error) {
       console.error("Submit review error:", error);
-
       Alert.alert("Błąd", "Nie udało się połączyć z backendem.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  const renderStars = (value: number, interactive = false) => (
+    <View style={styles.starsRow}>
+      {[1, 2, 3, 4, 5].map((star) =>
+        interactive ? (
+          <Pressable
+            key={star}
+            onPress={() => setRating(star)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Ocena ${star} na 5`}
+          >
+            <Ionicons
+              name={star <= value ? "star" : "star-outline"}
+              size={42}
+              color={star <= value ? "#E9A928" : "#D5DCCF"}
+            />
+          </Pressable>
+        ) : (
+          <Ionicons
+            key={star}
+            name={star <= value ? "star" : "star-outline"}
+            size={34}
+            color={star <= value ? "#E9A928" : "#D5DCCF"}
+          />
+        ),
+      )}
+    </View>
+  );
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color="#24513D" />
+          <Text style={styles.loadingText}>Ładowanie opinii...</Text>
         </View>
       </SafeAreaView>
     );
@@ -167,114 +207,187 @@ export default function JobReviewScreen() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
       >
         <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#1E2A5A" />
-
-            <Text style={styles.backText}>Wróć</Text>
+          <Pressable
+            style={styles.backButton}
+            onPress={() => {
+              Keyboard.dismiss();
+              router.back();
+            }}
+          >
+            <Ionicons name="arrow-back" size={22} color="#183D30" />
           </Pressable>
+
+          <Text style={styles.headerTitle}>Opinie</Text>
+
+          <View style={styles.headerSpacer} />
         </View>
 
-        <View style={styles.content}>
-          <View style={styles.iconWrapper}>
-            <Ionicons name="star" size={36} color="#F59E0B" />
-          </View>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            Platform.OS === "ios" ? "interactive" : "on-drag"
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          <TouchableWithoutFeedback
+            onPress={() => {
+              Keyboard.dismiss();
+              setCommentFocused(false);
+            }}
+            accessible={false}
+          >
+            <View>
+              <View style={styles.hero}>
+                <View style={styles.iconWrapper}>
+                  <Ionicons name="star" size={34} color="#E9A928" />
+                </View>
 
-          <Text style={styles.title}>
-            {alreadyReviewed ? "Twoja opinia" : "Wystaw opinię"}
-          </Text>
+                <Text style={styles.title}>
+                  {alreadyReviewed
+                    ? "Twoja opinia"
+                    : "Jak oceniasz współpracę?"}
+                </Text>
 
-          <Text style={styles.subtitle}>
-            {alreadyReviewed
-              ? "Opinia dla tego zlecenia została już wystawiona."
-              : "Oceń współpracę po zakończonym zleceniu."}
-          </Text>
-
-          {alreadyReviewed ? (
-            <View style={styles.reviewCard}>
-              <View style={styles.starsRow}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Ionicons
-                    key={star}
-                    name={
-                      existingRating && star <= existingRating
-                        ? "star"
-                        : "star-outline"
-                    }
-                    size={34}
-                    color="#F59E0B"
-                  />
-                ))}
+                <Text style={styles.subtitle}>
+                  {alreadyReviewed
+                    ? "Opinia dla tego zlecenia została już wystawiona."
+                    : "Twoja opinia pomaga innym użytkownikom podejmować lepsze decyzje."}
+                </Text>
               </View>
 
-              {existingComment ? (
-                <Text style={styles.existingComment}>{existingComment}</Text>
+              {alreadyReviewed ? (
+                <View style={styles.reviewCard}>
+                  <View style={styles.reviewCardHeader}>
+                    <View style={styles.smallIcon}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={20}
+                        color="#24513D"
+                      />
+                    </View>
+                    <Text style={styles.reviewCardTitle}>
+                      Wystawiona opinia
+                    </Text>
+                  </View>
+
+                  {renderStars(existingRating ?? 0)}
+
+                  <Text style={styles.ratingDescription}>
+                    {existingRating ? `${existingRating} na 5 gwiazdek` : ""}
+                  </Text>
+
+                  <View style={styles.commentDivider} />
+
+                  <Text style={styles.commentLabel}>Twój komentarz</Text>
+
+                  <Text style={styles.existingComment}>
+                    {existingComment || "Nie dodano komentarza."}
+                  </Text>
+                </View>
               ) : (
-                <Text style={styles.noComment}>Bez komentarza</Text>
+                <View style={styles.formCard}>
+                  <Text style={styles.sectionTitle}>Twoja ocena</Text>
+
+                  <Text style={styles.sectionDescription}>
+                    Wybierz liczbę gwiazdek
+                  </Text>
+
+                  {renderStars(rating, true)}
+
+                  <Text style={styles.ratingDescription}>
+                    {rating === 0
+                      ? "Dotknij gwiazdki, aby ocenić"
+                      : rating === 1
+                        ? "Bardzo słabo"
+                        : rating === 2
+                          ? "Słabo"
+                          : rating === 3
+                            ? "Przeciętnie"
+                            : rating === 4
+                              ? "Dobrze"
+                              : "Świetnie!"}
+                  </Text>
+
+                  <View style={styles.commentDivider} />
+
+                  <View style={styles.commentHeader}>
+                    <Text style={styles.sectionTitle}>Komentarz</Text>
+                    <Text style={styles.optionalLabel}>Opcjonalnie</Text>
+                  </View>
+
+                  <Text style={styles.sectionDescription}>
+                    Napisz kilka słów o przebiegu współpracy.
+                  </Text>
+
+                  <TextInput
+                    value={comment}
+                    onChangeText={setComment}
+                    onFocus={() => setCommentFocused(true)}
+                    onBlur={() => setCommentFocused(false)}
+                    placeholder="Jak przebiegła współpraca?"
+                    placeholderTextColor="#98A69B"
+                    style={styles.commentInput}
+                    multiline
+                    maxLength={1000}
+                    textAlignVertical="top"
+                    returnKeyType="default"
+                    blurOnSubmit={false}
+                  />
+
+                  <View style={styles.inputFooter}>
+                    <Text style={styles.charactersCount}>
+                      {comment.length}/1000
+                    </Text>
+
+                    {commentFocused && (
+                      <Pressable
+                        style={styles.dismissKeyboardButton}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setCommentFocused(false);
+                        }}
+                      >
+                        <Ionicons name="checkmark" size={17} color="#24513D" />
+                        <Text style={styles.dismissKeyboardText}>Gotowe</Text>
+                      </Pressable>
+                    )}
+                  </View>
+
+                  <Pressable
+                    style={[
+                      styles.submitButton,
+                      (rating === 0 || submitting) &&
+                        styles.submitButtonDisabled,
+                    ]}
+                    onPress={submitReview}
+                    disabled={rating === 0 || submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="star" size={19} color="#FFFFFF" />
+                        <Text style={styles.submitButtonText}>
+                          Wystaw opinię
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+
+                  <Text style={styles.footerNote}>
+                    Możesz wystawić jedną opinię dla danego zlecenia.
+                  </Text>
+                </View>
               )}
             </View>
-          ) : (
-            <>
-              <Text style={styles.label}>Twoja ocena</Text>
-
-              <View style={styles.starsRow}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Pressable
-                    key={star}
-                    onPress={() => setRating(star)}
-                    hitSlop={8}
-                  >
-                    <Ionicons
-                      name={star <= rating ? "star" : "star-outline"}
-                      size={42}
-                      color="#F59E0B"
-                    />
-                  </Pressable>
-                ))}
-              </View>
-
-              <Text style={styles.ratingText}>
-                {rating === 0 ? "Wybierz liczbę gwiazdek" : `${rating}/5`}
-              </Text>
-
-              <Text style={styles.label}>Komentarz</Text>
-
-              <TextInput
-                value={comment}
-                onChangeText={setComment}
-                placeholder="Napisz kilka słów o współpracy..."
-                placeholderTextColor="#94A3B8"
-                style={styles.commentInput}
-                multiline
-                maxLength={1000}
-                textAlignVertical="top"
-              />
-
-              <Text style={styles.charactersCount}>{comment.length}/1000</Text>
-
-              <Pressable
-                style={[
-                  styles.submitButton,
-                  (rating === 0 || submitting) && styles.submitButtonDisabled,
-                ]}
-                onPress={submitReview}
-                disabled={rating === 0 || submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="star-outline" size={21} color="#FFFFFF" />
-
-                    <Text style={styles.submitButtonText}>Wystaw opinię</Text>
-                  </>
-                )}
-              </Pressable>
-            </>
-          )}
-        </View>
+          </TouchableWithoutFeedback>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -283,7 +396,7 @@ export default function JobReviewScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F5F7F0",
   },
 
   keyboardView: {
@@ -292,109 +405,192 @@ const styles = StyleSheet.create({
 
   loadingContainer: {
     flex: 1,
-    justifyContent: "center",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+
+  loadingText: {
+    color: "#718176",
+    fontSize: 14,
+    fontWeight: "500",
   },
 
   header: {
+    height: 58,
     paddingHorizontal: 20,
-    paddingTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   backButton: {
-    flexDirection: "row",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "#E8EEE5",
     alignItems: "center",
-    gap: 8,
-    alignSelf: "flex-start",
+    justifyContent: "center",
   },
 
-  backText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E2A5A",
+  headerTitle: {
+    color: "#183D30",
+    fontSize: 17,
+    fontWeight: "800",
   },
 
-  content: {
-    paddingHorizontal: 24,
-    paddingTop: 36,
+  headerSpacer: {
+    width: 42,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 40,
+  },
+
+  hero: {
+    alignItems: "center",
+    marginBottom: 28,
   },
 
   iconWrapper: {
-    width: 70,
-    height: 70,
-    borderRadius: 22,
-    backgroundColor: "#FFFBEB",
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: "#FFF4D9",
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "center",
+    marginBottom: 18,
   },
 
   title: {
-    marginTop: 20,
-    fontSize: 28,
+    color: "#183D30",
+    fontSize: 25,
+    lineHeight: 32,
     fontWeight: "800",
-    color: "#0F172A",
     textAlign: "center",
   },
 
   subtitle: {
-    marginTop: 8,
-    fontSize: 15,
-    lineHeight: 22,
-    color: "#64748B",
+    marginTop: 9,
+    color: "#718176",
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: "center",
+    maxWidth: 310,
   },
 
-  label: {
-    marginTop: 30,
-    marginBottom: 12,
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1E2A5A",
+  formCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "#E8EDE4",
+  },
+
+  sectionTitle: {
+    color: "#183D30",
+    fontSize: 17,
+    fontWeight: "800",
+  },
+
+  sectionDescription: {
+    color: "#87948A",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+    marginBottom: 17,
   },
 
   starsRow: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 10,
+    marginVertical: 8,
   },
 
-  ratingText: {
-    marginTop: 10,
+  ratingDescription: {
     textAlign: "center",
-    fontSize: 14,
+    color: "#718176",
+    fontSize: 13,
     fontWeight: "600",
-    color: "#64748B",
+    marginTop: 8,
+  },
+
+  commentDivider: {
+    height: 1,
+    backgroundColor: "#EDF0E9",
+    marginVertical: 24,
+  },
+
+  commentHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  optionalLabel: {
+    color: "#94A196",
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   commentInput: {
-    minHeight: 150,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
+    minHeight: 145,
+    backgroundColor: "#F8FAF6",
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 16,
+    borderColor: "#E3EAE0",
+    padding: 15,
     fontSize: 15,
     lineHeight: 22,
-    color: "#0F172A",
+    color: "#183D30",
+  },
+
+  inputFooter: {
+    minHeight: 34,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 5,
   },
 
   charactersCount: {
-    marginTop: 6,
-    textAlign: "right",
+    color: "#98A69B",
     fontSize: 12,
-    color: "#94A3B8",
+  },
+
+  dismissKeyboardButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    backgroundColor: "#EAF1E6",
+  },
+
+  dismissKeyboardText: {
+    color: "#24513D",
+    fontSize: 13,
+    fontWeight: "700",
   },
 
   submitButton: {
-    marginTop: 24,
-    backgroundColor: "#2563EB",
-    borderRadius: 18,
+    marginTop: 20,
     minHeight: 56,
+    borderRadius: 17,
+    backgroundColor: "#24513D",
     flexDirection: "row",
-    gap: 8,
     alignItems: "center",
     justifyContent: "center",
+    gap: 9,
   },
 
   submitButtonDisabled: {
@@ -402,30 +598,60 @@ const styles = StyleSheet.create({
   },
 
   submitButtonText: {
-    fontSize: 16,
-    fontWeight: "700",
     color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  footerNote: {
+    color: "#98A69B",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 15,
+    lineHeight: 18,
   },
 
   reviewCard: {
-    marginTop: 30,
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 22,
+    borderWidth: 1,
+    borderColor: "#E8EDE4",
+  },
+
+  reviewCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    marginBottom: 18,
+  },
+
+  smallIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: "#EAF1E6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  reviewCardTitle: {
+    color: "#183D30",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  commentLabel: {
+    color: "#183D30",
+    fontSize: 14,
+    fontWeight: "800",
+    marginBottom: 9,
   },
 
   existingComment: {
-    marginTop: 20,
+    color: "#526257",
     fontSize: 15,
-    lineHeight: 22,
-    color: "#334155",
-    textAlign: "center",
-  },
-
-  noComment: {
-    marginTop: 20,
-    fontSize: 14,
-    color: "#94A3B8",
-    textAlign: "center",
+    lineHeight: 23,
   },
 });
