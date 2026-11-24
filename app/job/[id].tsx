@@ -2239,6 +2239,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   withdrawButton: {
+    marginTop: 14,
     borderWidth: 1,
     borderColor: "#EBCFCB",
     backgroundColor: "#FFF8F7",
