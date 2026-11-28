@@ -4,15 +4,17 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { fetch as expoFetch } from "expo/fetch";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -68,6 +70,85 @@ const getCategoryIcon = (
 ): keyof typeof Ionicons.glyphMap => {
   return CATEGORY_ICONS[categoryName as JobCategory] ?? "grid-outline";
 };
+
+type DraggableImageProps = {
+  image: SelectedImage;
+  index: number;
+  count: number;
+  onRemove: (index: number) => void;
+  onReorder: (from: number, to: number) => void;
+};
+
+function DraggableImage({
+  image,
+  index,
+  count,
+  onRemove,
+  onReorder,
+}: DraggableImageProps) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const propsRef = useRef({ index, count, onReorder });
+
+  propsRef.current = { index, count, onReorder };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > 4 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, gesture) => {
+        translateX.setValue(gesture.dx);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const moveBy = Math.round(gesture.dx / 120);
+        const currentIndex = propsRef.current.index;
+        const targetIndex = Math.max(
+          0,
+          Math.min(propsRef.current.count - 1, currentIndex + moveBy),
+        );
+
+        if (moveBy !== 0 && targetIndex !== currentIndex) {
+          propsRef.current.onReorder(currentIndex, targetIndex);
+        }
+
+        translateX.setValue(0);
+      },
+      onPanResponderTerminate: () => {
+        translateX.setValue(0);
+      },
+    }),
+  ).current;
+
+  return (
+    <Animated.View
+      style={[styles.imageWrapper, { transform: [{ translateX }] }]}
+    >
+      <Image source={{ uri: image.uri }} style={styles.previewImage} />
+
+      {index === 0 && (
+        <View style={styles.coverBadge}>
+          <Ionicons name="star" size={10} color="#183D30" />
+          <Text style={styles.coverBadgeText}>OKŁADKA</Text>
+        </View>
+      )}
+
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={styles.reorderImageButton}
+      >
+        <Ionicons name="reorder-three" size={15} color="#FFFFFF" />
+      </Animated.View>
+
+      <Pressable
+        style={styles.removeImageButton}
+        onPress={() => onRemove(index)}
+      >
+        <Ionicons name="close" size={15} color="#FFFFFF" />
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function PostJobScreen() {
   const [title, setTitle] = useState("");
@@ -315,6 +396,26 @@ export default function PostJobScreen() {
     );
   };
 
+  const reorderImages = (from: number, to: number) => {
+    setImages((current) => {
+      if (
+        from < 0 ||
+        to < 0 ||
+        from >= current.length ||
+        to >= current.length ||
+        from === to
+      ) {
+        return current;
+      }
+
+      const reordered = [...current];
+      const [movedImage] = reordered.splice(from, 1);
+      reordered.splice(to, 0, movedImage);
+
+      return reordered;
+    });
+  };
+
   const showImageSourceOptions = () => {
     Keyboard.dismiss();
 
@@ -526,7 +627,6 @@ export default function PostJobScreen() {
           keyboardDismissMode="on-drag"
           onScrollBeginDrag={() => Keyboard.dismiss()}
         >
-          {/* NAGŁÓWEK */}
           <View style={styles.header}>
             <View style={styles.headerIcon}>
               <Ionicons name="add-circle" size={23} color="#183D30" />
@@ -541,7 +641,6 @@ export default function PostJobScreen() {
             </Text>
           </View>
 
-          {/* TYTUŁ */}
           <View style={styles.card}>
             <Text style={styles.label}>Tytuł zlecenia</Text>
 
@@ -556,7 +655,6 @@ export default function PostJobScreen() {
             />
           </View>
 
-          {/* OPIS */}
           <View style={styles.card}>
             <View style={styles.labelRow}>
               <Text style={styles.labelNoMargin}>Opis zlecenia</Text>
@@ -575,7 +673,6 @@ export default function PostJobScreen() {
             />
           </View>
 
-          {/* ZDJĘCIA */}
           <View style={styles.card}>
             <View style={styles.photosHeader}>
               <View>
@@ -590,7 +687,6 @@ export default function PostJobScreen() {
               </View>
             </View>
 
-            {/* INFORMACJA O ZDJĘCIU OKŁADKOWYM */}
             <View style={styles.coverHint}>
               <View style={styles.coverHintIcon}>
                 <Ionicons name="image-outline" size={19} color="#183D30" />
@@ -614,31 +710,14 @@ export default function PostJobScreen() {
                 contentContainerStyle={styles.imagesRow}
               >
                 {images.map((image, index) => (
-                  <View
+                  <DraggableImage
                     key={`${image.uri}-${index}`}
-                    style={styles.imageWrapper}
-                  >
-                    <Image
-                      source={{
-                        uri: image.uri,
-                      }}
-                      style={styles.previewImage}
-                    />
-
-                    {index === 0 && (
-                      <View style={styles.coverBadge}>
-                        <Ionicons name="star" size={10} color="#183D30" />
-                        <Text style={styles.coverBadgeText}>OKŁADKA</Text>
-                      </View>
-                    )}
-
-                    <Pressable
-                      style={styles.removeImageButton}
-                      onPress={() => removeImage(index)}
-                    >
-                      <Ionicons name="close" size={17} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
+                    image={image}
+                    index={index}
+                    count={images.length}
+                    onRemove={removeImage}
+                    onReorder={reorderImages}
+                  />
                 ))}
               </ScrollView>
             )}
@@ -664,7 +743,6 @@ export default function PostJobScreen() {
             )}
           </View>
 
-          {/* KATEGORIA */}
           <View style={styles.card}>
             <Text style={styles.label}>Kategoria</Text>
 
@@ -696,7 +774,6 @@ export default function PostJobScreen() {
             </Pressable>
           </View>
 
-          {/* MIEJSCOWOŚĆ */}
           <View style={styles.card}>
             <Text style={styles.label}>Miejscowość</Text>
 
@@ -750,7 +827,6 @@ export default function PostJobScreen() {
             )}
           </View>
 
-          {/* ULICA */}
           <View style={styles.card}>
             <Text style={styles.label}>Ulica</Text>
 
@@ -801,7 +877,6 @@ export default function PostJobScreen() {
             )}
           </View>
 
-          {/* BUDŻET */}
           <View style={styles.card}>
             <Text style={styles.label}>Budżet</Text>
 
@@ -823,7 +898,6 @@ export default function PostJobScreen() {
             </View>
           </View>
 
-          {/* PRZYCISK DODAWANIA */}
           <Pressable
             style={[styles.button, loading && styles.buttonDisabled]}
             onPress={handleCreateJob}
@@ -844,7 +918,6 @@ export default function PostJobScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* MODAL KATEGORII */}
       <Modal
         visible={categoryOpen}
         transparent
@@ -1147,6 +1220,18 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.4,
     color: "#183D30",
+  },
+
+  reorderImageButton: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(24,61,48,0.88)",
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   removeImageButton: {
