@@ -5,9 +5,11 @@ import { ActivityIndicator, View } from "react-native";
 
 import { API_URL } from "../constants/api";
 
+type Destination = "/welcome" | "/onboarding" | "/(tabs)";
+
 export default function Index() {
   const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [destination, setDestination] = useState<Destination>("/welcome");
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -15,7 +17,7 @@ export default function Index() {
         const token = await SecureStore.getItemAsync("token");
 
         if (!token) {
-          setIsAuthenticated(false);
+          setDestination("/welcome");
           return;
         }
 
@@ -28,14 +30,22 @@ export default function Index() {
 
         if (!response.ok) {
           await SecureStore.deleteItemAsync("token");
-          setIsAuthenticated(false);
+          setDestination("/welcome");
           return;
         }
 
-        setIsAuthenticated(true);
+        const onboardingCompleted = await SecureStore.getItemAsync(
+          "onboardingCompleted",
+        );
+
+        if (onboardingCompleted === "true") {
+          setDestination("/(tabs)");
+        } else {
+          setDestination("/onboarding");
+        }
       } catch (error) {
         console.error("Auto login error:", error);
-        setIsAuthenticated(false);
+        setDestination("/welcome");
       } finally {
         setLoading(false);
       }
@@ -51,17 +61,13 @@ export default function Index() {
           flex: 1,
           justifyContent: "center",
           alignItems: "center",
-          backgroundColor: "#F5F5FA",
+          backgroundColor: "#F5F7F0",
         }}
       >
-        <ActivityIndicator size="large" />
+        <ActivityIndicator size="large" color="#183D30" />
       </View>
     );
   }
 
-  if (isAuthenticated) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  return <Redirect href="/welcome" />;
+  return <Redirect href={destination} />;
 }

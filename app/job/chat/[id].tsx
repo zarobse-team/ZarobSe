@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -16,7 +17,10 @@ import {
   View,
 } from "react-native";
 
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { API_URL } from "../../../constants/api";
 
@@ -48,6 +52,8 @@ export default function JobChatScreen() {
     id: string;
     applicationId?: string;
   }>();
+
+  const insets = useSafeAreaInsets();
 
   const messagesUrl = applicationId
     ? `${API_URL}/api/jobs/applications/${applicationId}/messages`
@@ -269,23 +275,34 @@ export default function JobChatScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+        <StatusBar style="dark" />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color="#527A3A" />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.container} edges={["left", "right"]}>
+      <StatusBar style="light" />
+
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={0}
       >
-        <View style={styles.header}>
+        <View
+          style={[
+            styles.header,
+            {
+              paddingTop: insets.top + 14,
+              minHeight: 88 + insets.top,
+            },
+          ]}
+        >
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#1E2A5A" />
+            <Ionicons name="arrow-back" size={23} color="#FFFFFF" />
           </Pressable>
 
           <View style={styles.headerTextWrapper}>
@@ -298,6 +315,11 @@ export default function JobChatScreen() {
                 ? "Rozmowa dotycząca zgłoszenia"
                 : "Rozmowa dotycząca zlecenia"}
             </Text>
+          </View>
+
+          <View style={styles.headerStatus}>
+            <View style={styles.headerStatusDot} />
+            <Text style={styles.headerStatusText}>CZAT</Text>
           </View>
         </View>
 
@@ -319,11 +341,13 @@ export default function JobChatScreen() {
               return (
                 <View style={styles.systemMessageRow}>
                   <View style={styles.systemMessageBubble}>
-                    <Ionicons
-                      name="information-circle-outline"
-                      size={17}
-                      color="#64748B"
-                    />
+                    <View style={styles.systemMessageIcon}>
+                      <Ionicons
+                        name="information-circle-outline"
+                        size={17}
+                        color="#527A3A"
+                      />
+                    </View>
 
                     <Text style={styles.systemMessageText}>{item.content}</Text>
 
@@ -374,7 +398,7 @@ export default function JobChatScreen() {
                       <Ionicons
                         name={item.readAt ? "checkmark-done" : "checkmark"}
                         size={15}
-                        color={item.readAt ? "#DBEAFE" : "#BFDBFE"}
+                        color={item.readAt ? "#C5E86C" : "#D0DDCE"}
                       />
                     )}
                   </View>
@@ -384,27 +408,37 @@ export default function JobChatScreen() {
           }}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons
-                name="chatbubble-ellipses-outline"
-                size={46}
-                color="#94A3B8"
-              />
+              <View style={styles.emptyIcon}>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={34}
+                  color="#527A3A"
+                />
+              </View>
 
-              <Text style={styles.emptyTitle}>Brak wiadomości</Text>
+              <Text style={styles.emptyTitle}>Zacznij rozmowę</Text>
 
               <Text style={styles.emptyText}>
-                Napisz pierwszą wiadomość dotyczącą tego zlecenia.
+                Nie ma jeszcze żadnych wiadomości. Napisz pierwszą wiadomość
+                dotyczącą tego zlecenia.
               </Text>
             </View>
           }
         />
 
-        <View style={styles.inputContainer}>
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}
+        >
           <TextInput
             value={content}
             onChangeText={setContent}
             placeholder="Napisz wiadomość..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#98A394"
             style={styles.input}
             multiline
             maxLength={2000}
@@ -419,9 +453,9 @@ export default function JobChatScreen() {
             disabled={!content.trim() || sending}
           >
             {sending ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color="#183D30" />
             ) : (
-              <Ionicons name="send" size={20} color="#FFFFFF" />
+              <Ionicons name="send" size={19} color="#183D30" />
             )}
           </Pressable>
         </View>
@@ -431,37 +465,9 @@ export default function JobChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  systemMessageRow: {
-    width: "100%",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-
-  systemMessageBubble: {
-    maxWidth: "90%",
-    backgroundColor: "#E2E8F0",
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    alignItems: "center",
-    gap: 5,
-  },
-
-  systemMessageText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#475569",
-    textAlign: "center",
-  },
-
-  systemMessageTime: {
-    fontSize: 10,
-    color: "#94A3B8",
-  },
-
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F5F7F0",
   },
 
   keyboardView: {
@@ -475,21 +481,26 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    minHeight: 70,
+    minHeight: 88,
     paddingHorizontal: 18,
+    paddingBottom: 14,
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#183D30",
+    borderBottomLeftRadius: 23,
+    borderBottomRightRadius: 23,
   },
 
   backButton: {
-    width: 42,
-    height: 42,
+    width: 43,
+    height: 43,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 8,
+    marginRight: 13,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
 
   headerTextWrapper: {
@@ -498,20 +509,45 @@ const styles = StyleSheet.create({
 
   headerTitle: {
     fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "900",
+    color: "#FFFFFF",
+    letterSpacing: -0.3,
   },
 
   headerSubtitle: {
-    marginTop: 2,
+    marginTop: 4,
     fontSize: 12,
-    color: "#64748B",
+    color: "#D0DDCE",
+  },
+
+  headerStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+
+  headerStatusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#C5E86C",
+  },
+
+  headerStatusText: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.7,
+    color: "#FFFFFF",
   },
 
   messagesList: {
     paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 16,
+    paddingTop: 22,
+    paddingBottom: 18,
   },
 
   emptyMessagesList: {
@@ -521,7 +557,7 @@ const styles = StyleSheet.create({
 
   messageRow: {
     width: "100%",
-    marginBottom: 10,
+    marginBottom: 13,
   },
 
   myMessageRow: {
@@ -533,14 +569,14 @@ const styles = StyleSheet.create({
   },
 
   messageBubble: {
-    maxWidth: "82%",
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    maxWidth: "84%",
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
   },
 
   myMessageBubble: {
-    backgroundColor: "#2563EB",
+    backgroundColor: "#183D30",
     borderBottomRightRadius: 5,
   },
 
@@ -548,20 +584,25 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderBottomLeftRadius: 5,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E5EADF",
+    shadowColor: "#183D30",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1,
   },
 
   senderName: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2563EB",
-    marginBottom: 4,
+    fontSize: 11,
+    fontWeight: "900",
+    color: "#527A3A",
+    marginBottom: 5,
   },
 
   messageText: {
     fontSize: 15,
-    lineHeight: 21,
-    color: "#1F2937",
+    lineHeight: 22,
+    color: "#35463A",
   },
 
   myMessageText: {
@@ -569,20 +610,61 @@ const styles = StyleSheet.create({
   },
 
   messageFooter: {
-    marginTop: 5,
+    marginTop: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 4,
+    gap: 5,
   },
 
   messageTime: {
     fontSize: 10,
-    color: "#94A3B8",
+    color: "#98A394",
   },
 
   myMessageTime: {
-    color: "#BFDBFE",
+    color: "#D0DDCE",
+  },
+
+  systemMessageRow: {
+    width: "100%",
+    alignItems: "center",
+    marginBottom: 16,
+    marginTop: 3,
+  },
+
+  systemMessageBubble: {
+    maxWidth: "90%",
+    backgroundColor: "#E9EFDF",
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "#DCE7D1",
+  },
+
+  systemMessageIcon: {
+    width: 29,
+    height: 29,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  systemMessageText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#52664E",
+    textAlign: "center",
+    fontWeight: "600",
+  },
+
+  systemMessageTime: {
+    fontSize: 10,
+    color: "#91A092",
   },
 
   emptyContainer: {
@@ -590,28 +672,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
 
+  emptyIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 23,
+    backgroundColor: "#E9EFDF",
+    borderWidth: 1,
+    borderColor: "#DCE7D1",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   emptyTitle: {
-    marginTop: 12,
+    marginTop: 14,
     fontSize: 18,
-    fontWeight: "700",
-    color: "#334155",
+    fontWeight: "900",
+    color: "#183D30",
   },
 
   emptyText: {
-    marginTop: 6,
-    fontSize: 14,
+    marginTop: 7,
+    fontSize: 13,
     lineHeight: 20,
-    color: "#94A3B8",
+    color: "#849184",
     textAlign: "center",
   },
 
   inputContainer: {
     paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === "ios" ? 12 : 10,
+    paddingTop: 12,
     backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#E5EADF",
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 10,
@@ -619,22 +711,24 @@ const styles = StyleSheet.create({
 
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 46,
     maxHeight: 120,
-    borderRadius: 22,
-    backgroundColor: "#F1F5F9",
+    borderRadius: 17,
+    backgroundColor: "#F5F7F0",
+    borderWidth: 1,
+    borderColor: "#E5EADF",
     paddingHorizontal: 16,
-    paddingTop: 11,
+    paddingTop: 12,
     paddingBottom: 11,
     fontSize: 15,
-    color: "#0F172A",
+    color: "#183D30",
   },
 
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#2563EB",
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: "#C5E86C",
     alignItems: "center",
     justifyContent: "center",
   },

@@ -5,7 +5,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useState } from "react";
-
 import {
   ActivityIndicator,
   Alert,
@@ -21,13 +20,40 @@ import {
   TextInput,
   View,
 } from "react-native";
-
+import DraggableFlatList, {
+  ScaleDecorator,
+  type RenderItemParams,
+} from "react-native-draggable-flatlist";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { API_URL } from "../../../constants/api";
 import { JOB_CATEGORIES } from "../../../constants/categories";
 
 const MAX_IMAGES = 5;
+
+type JobCategory = (typeof JOB_CATEGORIES)[number];
+
+const CATEGORY_ICONS: Record<JobCategory, keyof typeof Ionicons.glyphMap> = {
+  "Dom i ogród": "leaf-outline",
+  Sprzątanie: "brush-outline",
+  "Montaż i naprawy": "hammer-outline",
+  "Transport i przeprowadzki": "car-outline",
+  "Zakupy i dostawy": "cart-outline",
+  Zwierzęta: "paw-outline",
+  Opieka: "heart-outline",
+  "Nauka i korepetycje": "school-outline",
+  "Komputery i elektronika": "laptop-outline",
+  Motoryzacja: "car-sport-outline",
+  "Prace fizyczne": "construct-outline",
+  "Eventy i pomoc dorywcza": "calendar-outline",
+  Inne: "apps-outline",
+};
+
+const getCategoryIcon = (
+  categoryName: string,
+): keyof typeof Ionicons.glyphMap => {
+  return CATEGORY_ICONS[categoryName as JobCategory] ?? "grid-outline";
+};
 
 type Job = {
   _id: string;
@@ -39,8 +65,10 @@ type Job = {
   images?: string[];
 };
 
-type NewImage = {
+type EditableImage = {
+  id: string;
   uri: string;
+  kind: "existing" | "new";
 };
 
 export default function EditJobScreen() {
@@ -53,17 +81,13 @@ export default function EditJobScreen() {
   const [city, setCity] = useState("");
   const [budget, setBudget] = useState("");
 
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [newImages, setNewImages] = useState<NewImage[]>([]);
+  const [images, setImages] = useState<EditableImage[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
-
   const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
-  const totalImages = existingImages.length + newImages.length;
 
   const isValidCategory = JOB_CATEGORIES.includes(
     category as (typeof JOB_CATEGORIES)[number],
@@ -98,16 +122,31 @@ export default function EditJobScreen() {
       setCategory(data.category || "");
       setCity(data.city || "");
       setBudget(String(data.budget ?? ""));
-      setExistingImages(Array.isArray(data.images) ? data.images : []);
-      setNewImages([]);
+
+      setImages(
+        Array.isArray(data.images)
+          ? data.images.map((uri, index) => ({
+              id: `existing-${index}-${uri}`,
+              uri,
+              kind: "existing" as const,
+            }))
+          : [],
+      );
     } catch (error) {
       console.error("Edit job fetch error:", error);
-
       Alert.alert("Błąd połączenia", "Nie udało się połączyć z backendem.");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (id) {
+      fetchJob();
+    }
+  }, [id]);
+
+  const totalImages = images.length;
 
   const openCategoryModal = () => {
     Keyboard.dismiss();
@@ -123,16 +162,8 @@ export default function EditJobScreen() {
     setCategoryOpen(false);
   };
 
-  const removeExistingImage = (imageUrl: string) => {
-    setExistingImages((current) =>
-      current.filter((image) => image !== imageUrl),
-    );
-  };
-
-  const removeNewImage = (index: number) => {
-    setNewImages((current) =>
-      current.filter((_, currentIndex) => currentIndex !== index),
-    );
+  const removeImage = (imageId: string) => {
+    setImages((current) => current.filter((image) => image.id !== imageId));
   };
 
   const pickImages = async () => {
@@ -164,11 +195,15 @@ export default function EditJobScreen() {
       return;
     }
 
-    const selected = result.assets.slice(0, remaining).map((asset) => ({
-      uri: asset.uri,
-    }));
+    const selected: EditableImage[] = result.assets
+      .slice(0, remaining)
+      .map((asset, index) => ({
+        id: `new-${Date.now()}-${index}-${asset.uri}`,
+        uri: asset.uri,
+        kind: "new",
+      }));
 
-    setNewImages((current) => [...current, ...selected]);
+    setImages((current) => [...current, ...selected]);
   };
 
   const takePhoto = async () => {
@@ -202,10 +237,12 @@ export default function EditJobScreen() {
       return;
     }
 
-    setNewImages((current) => [
+    setImages((current) => [
       ...current,
       {
+        id: `new-${Date.now()}-${asset.uri}`,
         uri: asset.uri,
+        kind: "new",
       },
     ]);
   };
@@ -235,11 +272,9 @@ export default function EditJobScreen() {
     }
 
     const file = new File(imageUri);
-
     const formData = new FormData();
 
-    formData.append("file", file);
-
+    formData.append("file", file as any);
     formData.append("upload_preset", uploadPreset);
 
     const response = await expoFetch(
@@ -254,7 +289,6 @@ export default function EditJobScreen() {
 
     if (!response.ok) {
       console.error("Cloudinary upload error:", data);
-
       throw new Error(
         data?.error?.message || "Nie udało się przesłać zdjęcia.",
       );
@@ -267,25 +301,25 @@ export default function EditJobScreen() {
     return data.secure_url as string;
   };
 
-  const uploadNewImages = async () => {
-    const uploadedUrls: string[] = [];
+  const uploadAndBuildFinalImages = async () => {
+    const finalImages: string[] = [];
 
-    for (const image of newImages) {
-      const url = await uploadImageToCloudinary(image.uri);
-
-      uploadedUrls.push(url);
+    for (const image of images) {
+      if (image.kind === "existing") {
+        finalImages.push(image.uri);
+      } else {
+        const uploadedUrl = await uploadImageToCloudinary(image.uri);
+        finalImages.push(uploadedUrl);
+      }
     }
 
-    return uploadedUrls;
+    return finalImages;
   };
 
   const handleSave = async () => {
     const trimmedTitle = title.trim();
-
     const trimmedDescription = description.trim();
-
     const trimmedCity = city.trim();
-
     const numericBudget = Number(budget.replace(",", "."));
 
     if (
@@ -338,9 +372,7 @@ export default function EditJobScreen() {
         return;
       }
 
-      const uploadedNewImages = await uploadNewImages();
-
-      const finalImages = [...existingImages, ...uploadedNewImages];
+      const finalImages = await uploadAndBuildFinalImages();
 
       const response = await fetch(`${API_URL}/api/jobs/${id}`, {
         method: "PATCH",
@@ -371,9 +403,6 @@ export default function EditJobScreen() {
         return;
       }
 
-      setExistingImages(finalImages);
-      setNewImages([]);
-
       Alert.alert("Gotowe", "Zlecenie zostało zaktualizowane.", [
         {
           text: "OK",
@@ -392,17 +421,68 @@ export default function EditJobScreen() {
     }
   };
 
-  useEffect(() => {
-    if (id) {
-      fetchJob();
-    }
-  }, [id]);
+  const renderImage = ({
+    item,
+    drag,
+    isActive,
+    getIndex,
+  }: RenderItemParams<EditableImage>) => {
+    const index = getIndex() ?? 0;
+    const isCover = index === 0;
+
+    return (
+      <ScaleDecorator>
+        <Pressable
+          onLongPress={drag}
+          delayLongPress={150}
+          disabled={saving}
+          style={[styles.imageWrapper, isActive && styles.imageWrapperActive]}
+        >
+          <Image source={{ uri: item.uri }} style={styles.previewImage} />
+
+          {isCover && (
+            <View style={styles.coverBadge}>
+              <Ionicons name="star" size={11} color="#183D30" />
+              <Text style={styles.coverBadgeText}>OKŁADKA</Text>
+            </View>
+          )}
+
+          {!isCover && (
+            <View
+              style={[
+                styles.imageTypeBadge,
+                item.kind === "new" && styles.newImageBadge,
+              ]}
+            >
+              <Text style={styles.imageTypeBadgeText}>
+                {item.kind === "new" ? "NOWE" : "ZAPISANE"}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.dragHint}>
+            <Ionicons name="reorder-three-outline" size={19} color="#FFFFFF" />
+          </View>
+
+          <Pressable
+            style={styles.removeImageButton}
+            onPress={() => removeImage(item.id)}
+            hitSlop={8}
+            disabled={saving}
+          >
+            <Ionicons name="close" size={17} color="#FFFFFF" />
+          </Pressable>
+        </Pressable>
+      </ScaleDecorator>
+    );
+  };
 
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color="#183D30" />
+          <Text style={styles.loadingText}>Wczytywanie zlecenia...</Text>
         </View>
       </SafeAreaView>
     );
@@ -421,34 +501,46 @@ export default function EditJobScreen() {
           keyboardDismissMode="on-drag"
           onScrollBeginDrag={() => Keyboard.dismiss()}
         >
-          <Text style={styles.title}>Edytuj zlecenie</Text>
+          <View style={styles.header}>
+            <View style={styles.headerIcon}>
+              <Ionicons name="create-outline" size={23} color="#183D30" />
+            </View>
+
+            <Text style={styles.eyebrow}>TWOJE OGŁOSZENIE</Text>
+            <Text style={styles.title}>Edytuj zlecenie</Text>
+            <Text style={styles.subtitle}>
+              Zaktualizuj informacje i ustaw zdjęcia w odpowiedniej kolejności.
+            </Text>
+          </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>Tytuł</Text>
+            <Text style={styles.label}>Tytuł zlecenia</Text>
 
             <TextInput
               value={title}
               onChangeText={setTitle}
               style={styles.input}
+              placeholder="Np. Pomoc przy przeprowadzce"
+              placeholderTextColor="#A0AA9F"
               maxLength={100}
               returnKeyType="next"
             />
+
+            <Text style={styles.fieldHint}>{title.length}/100 znaków</Text>
           </View>
 
           <View style={styles.card}>
             <View style={styles.labelRow}>
-              <Text style={styles.labelNoMargin}>Opis</Text>
-
-              <Text style={styles.counter}>
-                {description.length}
-                /1000
-              </Text>
+              <Text style={styles.labelNoMargin}>Opis zlecenia</Text>
+              <Text style={styles.counter}>{description.length}/1000</Text>
             </View>
 
             <TextInput
               value={description}
               onChangeText={setDescription}
               style={styles.descriptionInput}
+              placeholder="Opisz, czego potrzebujesz..."
+              placeholderTextColor="#A0AA9F"
               multiline
               maxLength={1000}
               textAlignVertical="top"
@@ -457,107 +549,89 @@ export default function EditJobScreen() {
 
           <View style={styles.card}>
             <View style={styles.photosHeader}>
-              <View>
+              <View style={styles.photosHeaderText}>
                 <Text style={styles.labelNoMargin}>Zdjęcia</Text>
-
                 <Text style={styles.photosSubtitle}>
-                  Opcjonalnie, maks. {MAX_IMAGES}
+                  Ustaw kolejność, dodaj lub usuń zdjęcia
                 </Text>
               </View>
 
-              <Text style={styles.counter}>
-                {totalImages}/{MAX_IMAGES}
-              </Text>
+              <View style={styles.photoCounter}>
+                <Text style={styles.photoCounterText}>
+                  {totalImages}/{MAX_IMAGES}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.coverHint}>
+              <View style={styles.coverHintIcon}>
+                <Ionicons name="star" size={17} color="#183D30" />
+              </View>
+              <View style={styles.coverHintContent}>
+                <Text style={styles.coverHintTitle}>
+                  Pierwsze zdjęcie będzie okładką
+                </Text>
+                <Text style={styles.coverHintText}>
+                  Przytrzymaj zdjęcie i przeciągnij je, aby zmienić kolejność.
+                </Text>
+              </View>
             </View>
 
             {totalImages > 0 && (
-              <ScrollView
+              <DraggableFlatList
+                data={images}
                 horizontal
-                showsHorizontalScrollIndicator={false}
+                keyExtractor={(item) => item.id}
+                renderItem={renderImage}
+                onDragEnd={({ data }) => setImages(data)}
+                activationDistance={8}
+                containerStyle={styles.draggableList}
                 contentContainerStyle={styles.imagesRow}
-              >
-                {existingImages.map((imageUrl) => (
-                  <View key={imageUrl} style={styles.imageWrapper}>
-                    <Image
-                      source={{
-                        uri: imageUrl,
-                      }}
-                      style={styles.previewImage}
-                    />
+                showsHorizontalScrollIndicator={false}
+                scrollEnabled={!saving}
+              />
+            )}
 
-                    <Pressable
-                      style={styles.removeImageButton}
-                      onPress={() => removeExistingImage(imageUrl)}
-                      hitSlop={8}
-                    >
-                      <Ionicons name="close" size={17} color="#FFFFFF" />
-                    </Pressable>
-
-                    <View style={styles.savedImageBadge}>
-                      <Text style={styles.savedImageBadgeText}>zapisane</Text>
-                    </View>
-                  </View>
-                ))}
-
-                {newImages.map((image, index) => (
-                  <View
-                    key={`${image.uri}-${index}`}
-                    style={styles.imageWrapper}
-                  >
-                    <Image
-                      source={{
-                        uri: image.uri,
-                      }}
-                      style={styles.previewImage}
-                    />
-
-                    <Pressable
-                      style={styles.removeImageButton}
-                      onPress={() => removeNewImage(index)}
-                      hitSlop={8}
-                    >
-                      <Ionicons name="close" size={17} color="#FFFFFF" />
-                    </Pressable>
-
-                    <View style={styles.newImageBadge}>
-                      <Text style={styles.newImageBadgeText}>nowe</Text>
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
+            {totalImages === 0 && (
+              <View style={styles.emptyPhotos}>
+                <Ionicons name="images-outline" size={30} color="#A2B09F" />
+                <Text style={styles.emptyPhotosTitle}>Brak zdjęć</Text>
+                <Text style={styles.emptyPhotosText}>
+                  Możesz dodać maksymalnie 5 zdjęć do ogłoszenia.
+                </Text>
+              </View>
             )}
 
             {totalImages < MAX_IMAGES && (
               <Pressable
                 style={styles.addPhotoButton}
                 onPress={showImageSourceOptions}
+                disabled={saving}
               >
                 <View style={styles.addPhotoIcon}>
-                  <Ionicons name="camera-outline" size={22} color="#2563EB" />
+                  <Ionicons name="camera-outline" size={22} color="#183D30" />
                 </View>
 
                 <View style={styles.addPhotoTextWrapper}>
                   <Text style={styles.addPhotoTitle}>Dodaj zdjęcia</Text>
-
                   <Text style={styles.addPhotoText}>
                     Wybierz z galerii lub zrób zdjęcie
                   </Text>
                 </View>
 
-                <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+                <Ionicons name="chevron-forward" size={20} color="#94A397" />
               </Pressable>
             )}
 
             {totalImages === MAX_IMAGES && (
               <View style={styles.limitInfo}>
                 <Ionicons
-                  name="information-circle-outline"
+                  name="checkmark-circle-outline"
                   size={17}
-                  color="#64748B"
+                  color="#55734A"
                 />
-
                 <Text style={styles.limitInfoText}>
-                  Osiągnięto limit 5 zdjęć.
+                  Wykorzystano limit 5 zdjęć.
                 </Text>
               </View>
             )}
@@ -574,19 +648,20 @@ export default function EditJobScreen() {
                   styles.categorySelectorInvalid,
               ]}
               onPress={openCategoryModal}
+              disabled={saving}
             >
               <View style={styles.categorySelectorLeft}>
-                <Ionicons
-                  name="grid-outline"
-                  size={20}
-                  color={
-                    category !== "" && !isValidCategory
-                      ? "#DC2626"
-                      : category
-                        ? "#2563EB"
-                        : "#9CA3AF"
-                  }
-                />
+                <View style={styles.categorySelectorIcon}>
+                  <Ionicons
+                    name={getCategoryIcon(category)}
+                    size={19}
+                    color={
+                      category !== "" && !isValidCategory
+                        ? "#C34D43"
+                        : "#183D30"
+                    }
+                  />
+                </View>
 
                 <Text
                   numberOfLines={1}
@@ -602,7 +677,7 @@ export default function EditJobScreen() {
                 </Text>
               </View>
 
-              <Ionicons name="chevron-down" size={20} color="#64748B" />
+              <Ionicons name="chevron-down" size={20} color="#718071" />
             </Pressable>
 
             {category !== "" && !isValidCategory && (
@@ -610,9 +685,8 @@ export default function EditJobScreen() {
                 <Ionicons
                   name="alert-circle-outline"
                   size={17}
-                  color="#DC2626"
+                  color="#C34D43"
                 />
-
                 <Text style={styles.categoryWarningText}>
                   To stara kategoria. Wybierz nową kategorię z listy.
                 </Text>
@@ -623,29 +697,36 @@ export default function EditJobScreen() {
           <View style={styles.card}>
             <Text style={styles.label}>Miejscowość</Text>
 
-            <TextInput
-              value={city}
-              onChangeText={setCity}
-              style={styles.input}
-              maxLength={80}
-              returnKeyType="done"
-              onSubmitEditing={() => Keyboard.dismiss()}
-            />
+            <View style={styles.inputWithIcon}>
+              <Ionicons name="location-outline" size={19} color="#718071" />
+              <TextInput
+                value={city}
+                onChangeText={setCity}
+                style={styles.locationInput}
+                placeholder="Wpisz miejscowość"
+                placeholderTextColor="#A0AA9F"
+                maxLength={80}
+                returnKeyType="done"
+                onSubmitEditing={() => Keyboard.dismiss()}
+              />
+            </View>
           </View>
 
           <View style={styles.card}>
             <Text style={styles.label}>Budżet</Text>
 
-            <View style={styles.budgetRow}>
+            <View style={styles.budgetInputWrapper}>
+              <Ionicons name="wallet-outline" size={19} color="#718071" />
               <TextInput
                 value={budget}
                 onChangeText={setBudget}
                 style={styles.budgetInput}
+                placeholder="Podaj kwotę"
+                placeholderTextColor="#A0AA9F"
                 keyboardType="decimal-pad"
                 returnKeyType="done"
                 onSubmitEditing={() => Keyboard.dismiss()}
               />
-
               <Text style={styles.currency}>zł</Text>
             </View>
           </View>
@@ -657,8 +738,7 @@ export default function EditJobScreen() {
           >
             {saving ? (
               <>
-                <ActivityIndicator color="#FFFFFF" />
-
+                <ActivityIndicator color="#183D30" />
                 <Text style={styles.saveButtonText}>Zapisywanie...</Text>
               </>
             ) : (
@@ -666,12 +746,19 @@ export default function EditJobScreen() {
                 <Ionicons
                   name="checkmark-circle-outline"
                   size={21}
-                  color="#FFFFFF"
+                  color="#183D30"
                 />
-
                 <Text style={styles.saveButtonText}>Zapisz zmiany</Text>
               </>
             )}
+          </Pressable>
+
+          <Pressable
+            style={styles.cancelButton}
+            onPress={() => router.back()}
+            disabled={saving}
+          >
+            <Text style={styles.cancelButtonText}>Anuluj</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -690,7 +777,6 @@ export default function EditJobScreen() {
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderText}>
                 <Text style={styles.modalTitle}>Wybierz kategorię</Text>
-
                 <Text style={styles.modalSubtitle}>
                   Wybierz kategorię najlepiej pasującą do zlecenia.
                 </Text>
@@ -701,7 +787,7 @@ export default function EditJobScreen() {
                 onPress={closeCategoryModal}
                 hitSlop={10}
               >
-                <Ionicons name="close" size={23} color="#64748B" />
+                <Ionicons name="close" size={23} color="#526253" />
               </Pressable>
             </View>
 
@@ -730,9 +816,9 @@ export default function EditJobScreen() {
                         ]}
                       >
                         <Ionicons
-                          name="grid-outline"
+                          name={getCategoryIcon(item)}
                           size={18}
-                          color={isSelected ? "#2563EB" : "#64748B"}
+                          color={isSelected ? "#183D30" : "#718071"}
                         />
                       </View>
 
@@ -750,7 +836,7 @@ export default function EditJobScreen() {
                       <Ionicons
                         name="checkmark-circle"
                         size={22}
-                        color="#2563EB"
+                        color="#183D30"
                       />
                     )}
                   </Pressable>
@@ -767,219 +853,328 @@ export default function EditJobScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F5F7F0",
   },
-
   keyboardView: {
     flex: 1,
   },
-
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    gap: 12,
   },
-
+  loadingText: {
+    fontSize: 14,
+    color: "#718071",
+    fontWeight: "500",
+  },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 48,
   },
-
+  header: {
+    marginBottom: 22,
+  },
+  headerIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "#E6EDD9",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  eyebrow: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    color: "#718071",
+    marginBottom: 7,
+  },
   title: {
     fontSize: 30,
+    lineHeight: 36,
     fontWeight: "800",
-    color: "#1E2A5A",
-    marginBottom: 24,
+    color: "#183D30",
   },
-
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: "#718071",
+    marginTop: 7,
+  },
   card: {
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     padding: 18,
-    marginBottom: 14,
+    marginBottom: 13,
+    borderWidth: 1,
+    borderColor: "#E9EEE3",
   },
-
+  label: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#526253",
+    marginBottom: 11,
+  },
+  labelNoMargin: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#183D30",
+  },
+  input: {
+    fontSize: 16,
+    color: "#183D30",
+    minHeight: 28,
+    paddingVertical: 3,
+  },
+  fieldHint: {
+    fontSize: 11,
+    color: "#A0AA9F",
+    textAlign: "right",
+    marginTop: 5,
+  },
+  descriptionInput: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: "#183D30",
+    minHeight: 120,
+    paddingTop: 3,
+  },
   labelRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 10,
+    marginBottom: 12,
   },
-
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#6B7280",
-    marginBottom: 10,
-  },
-
-  labelNoMargin: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#6B7280",
-  },
-
-  input: {
-    fontSize: 16,
-    color: "#1F2937",
-    minHeight: 26,
-  },
-
-  descriptionInput: {
-    fontSize: 16,
-    color: "#1F2937",
-    minHeight: 120,
-  },
-
   counter: {
     fontSize: 12,
-    color: "#9CA3AF",
+    color: "#94A397",
+    fontWeight: "600",
   },
-
   photosHeader: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 14,
   },
-
-  photosSubtitle: {
-    marginTop: 3,
-    fontSize: 12,
-    color: "#9CA3AF",
+  photosHeaderText: {
+    flex: 1,
   },
-
+  photosSubtitle: {
+    marginTop: 4,
+    fontSize: 12,
+    color: "#879486",
+  },
+  photoCounter: {
+    backgroundColor: "#E9EFDF",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  photoCounterText: {
+    color: "#183D30",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  coverHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F0F4E8",
+    borderRadius: 13,
+    padding: 11,
+    marginBottom: 14,
+    gap: 10,
+  },
+  coverHintIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: "#C5E86C",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  coverHintContent: {
+    flex: 1,
+  },
+  coverHintTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#183D30",
+  },
+  coverHintText: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: "#718071",
+    marginTop: 3,
+  },
+  draggableList: {
+    flexGrow: 0,
+  },
   imagesRow: {
     gap: 10,
     paddingBottom: 14,
+    paddingRight: 4,
   },
-
   imageWrapper: {
-    width: 110,
-    height: 110,
+    width: 116,
+    height: 116,
     position: "relative",
+    borderRadius: 15,
+    backgroundColor: "#E9EEE3",
   },
-
+  imageWrapperActive: {
+    opacity: 0.85,
+    transform: [{ scale: 1.04 }],
+  },
   previewImage: {
     width: "100%",
     height: "100%",
-    borderRadius: 14,
-    backgroundColor: "#F1F5F9",
+    borderRadius: 15,
+    backgroundColor: "#E9EEE3",
   },
-
+  coverBadge: {
+    position: "absolute",
+    bottom: 7,
+    left: 7,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#C5E86C",
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+  },
+  coverBadgeText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+  imageTypeBadge: {
+    position: "absolute",
+    bottom: 7,
+    left: 7,
+    backgroundColor: "rgba(24, 61, 48, 0.82)",
+    borderRadius: 7,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  newImageBadge: {
+    backgroundColor: "rgba(89, 125, 55, 0.92)",
+  },
+  imageTypeBadgeText: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  dragHint: {
+    position: "absolute",
+    top: 7,
+    left: 7,
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    backgroundColor: "rgba(24, 61, 48, 0.75)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   removeImageButton: {
     position: "absolute",
-    top: 6,
-    right: 6,
-    width: 28,
-    height: 28,
+    top: 7,
+    right: 7,
+    width: 27,
+    height: 27,
     borderRadius: 14,
-    backgroundColor: "rgba(15, 23, 42, 0.78)",
+    backgroundColor: "rgba(24, 35, 28, 0.82)",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 3,
   },
-
-  savedImageBadge: {
-    position: "absolute",
-    bottom: 6,
-    left: 6,
-    backgroundColor: "rgba(15, 23, 42, 0.72)",
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+  emptyPhotos: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8FAF5",
+    borderWidth: 1,
+    borderColor: "#E6ECDF",
+    borderStyle: "dashed",
+    borderRadius: 15,
+    paddingVertical: 24,
+    paddingHorizontal: 18,
+    marginBottom: 13,
   },
-
-  savedImageBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#FFFFFF",
+  emptyPhotosTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#526253",
+    marginTop: 8,
   },
-
-  newImageBadge: {
-    position: "absolute",
-    bottom: 6,
-    left: 6,
-    backgroundColor: "rgba(37, 99, 235, 0.88)",
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+  emptyPhotosText: {
+    fontSize: 11,
+    color: "#94A397",
+    textAlign: "center",
+    marginTop: 4,
   },
-
-  newImageBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-
   addPhotoButton: {
     minHeight: 68,
     borderWidth: 1,
-    borderColor: "#DBEAFE",
-    backgroundColor: "#F8FAFC",
+    borderColor: "#DCE6D2",
+    backgroundColor: "#F8FAF5",
     borderRadius: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
   },
-
   addPhotoIcon: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#E9EFDF",
     alignItems: "center",
     justifyContent: "center",
   },
-
   addPhotoTextWrapper: {
     flex: 1,
     marginLeft: 12,
   },
-
   addPhotoTitle: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2937",
+    fontWeight: "800",
+    color: "#183D30",
   },
-
   addPhotoText: {
     marginTop: 3,
-    fontSize: 12,
-    color: "#94A3B8",
+    fontSize: 11,
+    color: "#879486",
   },
-
   limitInfo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: 4,
+    gap: 7,
+    marginTop: 12,
   },
-
   limitInfoText: {
     fontSize: 12,
-    color: "#64748B",
+    color: "#55734A",
+    fontWeight: "600",
   },
-
   categorySelector: {
-    minHeight: 52,
+    minHeight: 54,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E2E9DC",
     borderRadius: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F8FAF5",
   },
-
   categorySelectorInvalid: {
-    borderColor: "#FCA5A5",
-    backgroundColor: "#FEF2F2",
+    borderColor: "#E7B5AC",
+    backgroundColor: "#FFF7F5",
   },
-
   categorySelectorLeft: {
     flex: 1,
     flexDirection: "row",
@@ -987,130 +1182,151 @@ const styles = StyleSheet.create({
     gap: 10,
     marginRight: 10,
   },
-
+  categorySelectorIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   categorySelectorText: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1F2937",
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#183D30",
   },
-
   categoryPlaceholder: {
-    color: "#9CA3AF",
-    fontWeight: "400",
+    color: "#A0AA9F",
+    fontWeight: "500",
   },
-
   invalidCategoryText: {
-    color: "#DC2626",
+    color: "#C34D43",
   },
-
   categoryWarning: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     marginTop: 9,
   },
-
   categoryWarningText: {
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    color: "#DC2626",
+    color: "#C34D43",
   },
-
-  budgetRow: {
+  inputWithIcon: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E7ECE2",
   },
-
+  locationInput: {
+    flex: 1,
+    fontSize: 15,
+    color: "#183D30",
+    paddingVertical: 8,
+  },
+  budgetInputWrapper: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E7ECE2",
+  },
   budgetInput: {
     flex: 1,
     fontSize: 16,
-    color: "#1F2937",
-    minHeight: 26,
+    color: "#183D30",
+    paddingVertical: 8,
   },
-
   currency: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#64748B",
-    marginLeft: 8,
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#526253",
   },
-
   saveButton: {
-    backgroundColor: "#2563EB",
+    backgroundColor: "#C5E86C",
     minHeight: 58,
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
-    gap: 8,
-    marginTop: 12,
+    gap: 9,
+    marginTop: 8,
+    shadowColor: "#183D30",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
   },
-
   saveButtonDisabled: {
     opacity: 0.6,
   },
-
   saveButtonText: {
-    color: "#FFFFFF",
+    color: "#183D30",
     fontSize: 16,
+    fontWeight: "900",
+  },
+  cancelButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 17,
+  },
+  cancelButtonText: {
+    color: "#718071",
+    fontSize: 14,
     fontWeight: "700",
   },
-
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    backgroundColor: "rgba(18, 37, 27, 0.48)",
     justifyContent: "flex-end",
   },
-
   modalContent: {
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingTop: 22,
     paddingBottom: Platform.OS === "ios" ? 34 : 24,
     maxHeight: "75%",
   },
-
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     marginBottom: 16,
   },
-
   modalHeaderText: {
     flex: 1,
     paddingRight: 12,
   },
-
   modalTitle: {
     fontSize: 21,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "900",
+    color: "#183D30",
   },
-
   modalSubtitle: {
     fontSize: 13,
-    color: "#64748B",
-    marginTop: 4,
+    lineHeight: 19,
+    color: "#718071",
+    marginTop: 5,
   },
-
   closeButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F0F3EA",
     alignItems: "center",
     justifyContent: "center",
   },
-
   categoriesScroll: {
     flexGrow: 0,
   },
-
   categoryOption: {
     minHeight: 56,
     paddingVertical: 8,
@@ -1119,44 +1335,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#F0F3EA",
   },
-
   categoryOptionSelected: {
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#F0F4E8",
     borderRadius: 14,
     borderBottomColor: "transparent",
   },
-
   categoryOptionLeft: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
   },
-
   categoryIcon: {
     width: 36,
     height: 36,
     borderRadius: 11,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F0F3EA",
     alignItems: "center",
     justifyContent: "center",
   },
-
   categoryIconSelected: {
-    backgroundColor: "#DBEAFE",
+    backgroundColor: "#DCE9C8",
   },
-
   categoryOptionText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
-    color: "#374151",
+    color: "#526253",
   },
-
   categoryOptionTextSelected: {
-    color: "#2563EB",
-    fontWeight: "700",
+    color: "#183D30",
+    fontWeight: "800",
   },
 });

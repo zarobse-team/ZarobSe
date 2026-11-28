@@ -63,11 +63,9 @@ export default function PublicUserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [user, setUser] = useState<PublicUser | null>(null);
-
   const [reviews, setReviews] = useState<Review[]>([]);
   const [averageRating, setAverageRating] = useState(0);
   const [reviewsCount, setReviewsCount] = useState(0);
-
   const [loading, setLoading] = useState(true);
 
   const fetchUser = async () => {
@@ -131,7 +129,6 @@ export default function PublicUserProfileScreen() {
       }
     } catch (error) {
       console.error("Public user profile error:", error);
-
       Alert.alert("Błąd połączenia", "Nie udało się połączyć z backendem.");
     } finally {
       setLoading(false);
@@ -156,7 +153,8 @@ export default function PublicUserProfileScreen() {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color="#183D30" />
+          <Text style={styles.loadingText}>Wczytywanie profilu...</Text>
         </View>
       </SafeAreaView>
     );
@@ -166,7 +164,16 @@ export default function PublicUserProfileScreen() {
     return (
       <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.loadingContainer}>
-          <Text>Nie udało się pobrać profilu.</Text>
+          <View style={styles.errorIcon}>
+            <Ionicons name="person-outline" size={30} color="#183D30" />
+          </View>
+          <Text style={styles.errorTitle}>Nie udało się pobrać profilu</Text>
+          <Text style={styles.errorText}>
+            Spróbuj wrócić i otworzyć profil ponownie.
+          </Text>
+          <Pressable style={styles.errorButton} onPress={() => router.back()}>
+            <Text style={styles.errorButtonText}>Wróć</Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );
@@ -178,25 +185,38 @@ export default function PublicUserProfileScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#1E2A5A" />
+        <View style={styles.topBar}>
+          <Pressable
+            style={styles.backButton}
+            onPress={() => router.back()}
+            hitSlop={8}
+          >
+            <Ionicons name="arrow-back" size={21} color="#183D30" />
+          </Pressable>
 
-          <Text style={styles.backText}>Wróć</Text>
-        </Pressable>
+          <Text style={styles.topBarTitle}>Profil użytkownika</Text>
+
+          <View style={styles.topBarSpacer} />
+        </View>
 
         <View style={styles.profileCard}>
-          {user.avatar ? (
-            <Image
-              source={{
-                uri: user.avatar,
-              }}
-              style={styles.avatar}
-            />
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Ionicons name="person" size={46} color="#64748B" />
+          <View style={styles.profileDecorCircle} />
+
+          <View style={styles.avatarWrapper}>
+            {user.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatar} />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Ionicons name="person" size={43} color="#183D30" />
+              </View>
+            )}
+
+            <View style={styles.verifiedDecoration}>
+              <Ionicons name="person" size={12} color="#183D30" />
             </View>
-          )}
+          </View>
+
+          <Text style={styles.profileEyebrow}>PROFIL SPOŁECZNOŚCI</Text>
 
           <Text style={styles.name}>
             {user.firstName} {user.lastName}
@@ -204,22 +224,20 @@ export default function PublicUserProfileScreen() {
 
           {user.city ? (
             <View style={styles.cityRow}>
-              <Ionicons name="location-outline" size={17} color="#64748B" />
-
+              <Ionicons name="location-outline" size={16} color="#D5E4D5" />
               <Text style={styles.city}>{user.city}</Text>
             </View>
           ) : null}
 
-          <View style={styles.ratingRow}>
-            <Ionicons name="star" size={20} color="#F59E0B" />
-
-            <Text style={styles.ratingText}>
+          <View style={styles.profileRating}>
+            <Ionicons name="star" size={17} color="#C5E86C" />
+            <Text style={styles.profileRatingValue}>
               {reviewsCount > 0 ? averageRating.toFixed(1) : "Brak ocen"}
             </Text>
 
             {reviewsCount > 0 && (
-              <Text style={styles.reviewsText}>
-                ({reviewsCount} {reviewsCount === 1 ? "opinia" : "opinii"})
+              <Text style={styles.profileRatingCount}>
+                · {reviewsCount} {reviewsCount === 1 ? "opinia" : "opinii"}
               </Text>
             )}
           </View>
@@ -227,20 +245,41 @@ export default function PublicUserProfileScreen() {
 
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{user.stats.postedJobs}</Text>
+            <View style={styles.statIcon}>
+              <Ionicons name="megaphone-outline" size={19} color="#183D30" />
+            </View>
+
+            <Text style={styles.statNumber}>{user.stats?.postedJobs ?? 0}</Text>
 
             <Text style={styles.statLabel}>Wystawione</Text>
+            <Text style={styles.statDescription}>zlecenia</Text>
           </View>
 
           <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{user.stats.completedJobs}</Text>
+            <View style={styles.statIcon}>
+              <Ionicons
+                name="checkmark-done-outline"
+                size={20}
+                color="#183D30"
+              />
+            </View>
+
+            <Text style={styles.statNumber}>
+              {user.stats?.completedJobs ?? 0}
+            </Text>
 
             <Text style={styles.statLabel}>Zakończone</Text>
+            <Text style={styles.statDescription}>zlecenia</Text>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>O użytkowniku</Text>
+          <View style={styles.sectionHeading}>
+            <View style={styles.sectionIcon}>
+              <Ionicons name="person-outline" size={18} color="#183D30" />
+            </View>
+            <Text style={styles.sectionTitle}>O użytkowniku</Text>
+          </View>
 
           <View style={styles.card}>
             <Text style={styles.bio}>
@@ -253,30 +292,39 @@ export default function PublicUserProfileScreen() {
 
         <View style={styles.section}>
           <View style={styles.reviewsHeader}>
-            <Text style={styles.sectionTitleNoMargin}>Opinie</Text>
+            <View style={styles.sectionHeading}>
+              <View style={styles.sectionIcon}>
+                <Ionicons name="star-outline" size={18} color="#183D30" />
+              </View>
+              <Text style={styles.sectionTitle}>Opinie</Text>
+            </View>
 
             {reviewsCount > 0 && (
               <View style={styles.reviewsSummary}>
-                <Ionicons name="star" size={17} color="#F59E0B" />
-
+                <Ionicons name="star" size={15} color="#D4A72C" />
                 <Text style={styles.reviewsSummaryText}>
                   {averageRating.toFixed(1)}
                 </Text>
-
-                <Text style={styles.reviewsSummaryCount}>· {reviewsCount}</Text>
+                <Text style={styles.reviewsSummaryCount}>({reviewsCount})</Text>
               </View>
             )}
           </View>
 
           {reviews.length === 0 ? (
-            <View style={styles.card}>
-              <View style={styles.emptyReviews}>
-                <Ionicons name="star-outline" size={34} color="#94A3B8" />
-
-                <Text style={styles.emptyText}>
-                  Ten użytkownik nie ma jeszcze opinii.
-                </Text>
+            <View style={styles.emptyReviewsCard}>
+              <View style={styles.emptyReviewsIcon}>
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={28}
+                  color="#718071"
+                />
               </View>
+
+              <Text style={styles.emptyReviewsTitle}>Brak opinii</Text>
+
+              <Text style={styles.emptyText}>
+                Ten użytkownik nie ma jeszcze opinii od innych osób.
+              </Text>
             </View>
           ) : (
             reviews.map((review) => (
@@ -285,14 +333,12 @@ export default function PublicUserProfileScreen() {
                   <View style={styles.reviewerRow}>
                     {review.reviewer?.avatar ? (
                       <Image
-                        source={{
-                          uri: review.reviewer.avatar,
-                        }}
+                        source={{ uri: review.reviewer.avatar }}
                         style={styles.reviewerAvatar}
                       />
                     ) : (
                       <View style={styles.reviewerAvatarPlaceholder}>
-                        <Ionicons name="person" size={20} color="#64748B" />
+                        <Ionicons name="person" size={19} color="#183D30" />
                       </View>
                     )}
 
@@ -313,8 +359,8 @@ export default function PublicUserProfileScreen() {
                     <Ionicons
                       key={star}
                       name={star <= review.rating ? "star" : "star-outline"}
-                      size={19}
-                      color="#F59E0B"
+                      size={17}
+                      color="#D4A72C"
                     />
                   ))}
 
@@ -332,7 +378,7 @@ export default function PublicUserProfileScreen() {
                     <Ionicons
                       name="briefcase-outline"
                       size={15}
-                      color="#64748B"
+                      color="#718071"
                     />
 
                     <Text style={styles.jobTitle} numberOfLines={1}>
@@ -352,179 +398,358 @@ export default function PublicUserProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F5F7F0",
   },
 
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    padding: 30,
+  },
+
+  loadingText: {
+    marginTop: 12,
+    fontSize: 13,
+    color: "#718071",
+    fontWeight: "600",
+  },
+
+  errorIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 17,
+  },
+
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#183D30",
+    textAlign: "center",
+  },
+
+  errorText: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: "#718071",
+    textAlign: "center",
+    marginTop: 7,
+  },
+
+  errorButton: {
+    backgroundColor: "#C5E86C",
+    borderRadius: 13,
+    paddingHorizontal: 28,
+    paddingVertical: 13,
+    marginTop: 20,
+  },
+
+  errorButtonText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#183D30",
   },
 
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 45,
+  },
+
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 20,
   },
 
   backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 24,
-  },
-
-  backText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1E2A5A",
-  },
-
-  profileCard: {
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 24,
-  },
-
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-  },
-
-  avatarPlaceholder: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: "#E2E8F0",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "#E9EFDF",
     alignItems: "center",
     justifyContent: "center",
   },
 
-  name: {
-    marginTop: 16,
-    fontSize: 24,
+  topBarTitle: {
+    fontSize: 15,
     fontWeight: "800",
-    color: "#0F172A",
+    color: "#183D30",
+  },
+
+  topBarSpacer: {
+    width: 42,
+  },
+
+  profileCard: {
+    position: "relative",
+    overflow: "hidden",
+    alignItems: "center",
+    backgroundColor: "#183D30",
+    borderRadius: 25,
+    paddingHorizontal: 22,
+    paddingTop: 27,
+    paddingBottom: 25,
+  },
+
+  profileDecorCircle: {
+    position: "absolute",
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: "rgba(255,255,255,0.045)",
+    top: -95,
+    right: -55,
+  },
+
+  avatarWrapper: {
+    position: "relative",
+    marginBottom: 15,
+  },
+
+  avatar: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 4,
+    borderColor: "#C5E86C",
+  },
+
+  avatarPlaceholder: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 4,
+    borderColor: "#C5E86C",
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  verifiedDecoration: {
+    position: "absolute",
+    bottom: 1,
+    right: 1,
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: "#C5E86C",
+    borderWidth: 2,
+    borderColor: "#183D30",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  profileEyebrow: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    color: "#C5E86C",
+    marginBottom: 7,
+  },
+
+  name: {
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: "900",
+    color: "#FFFFFF",
     textAlign: "center",
   },
 
   cityRow: {
-    marginTop: 8,
+    marginTop: 9,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
   },
 
   city: {
-    fontSize: 15,
-    color: "#64748B",
+    fontSize: 13,
+    fontWeight: "500",
+    color: "#D5E4D5",
   },
 
-  ratingRow: {
-    marginTop: 14,
+  profileRating: {
+    marginTop: 17,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    backgroundColor: "rgba(255,255,255,0.10)",
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
   },
 
-  ratingText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1F2937",
-  },
-
-  reviewsText: {
+  profileRatingValue: {
     fontSize: 14,
-    color: "#64748B",
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+
+  profileRatingCount: {
+    fontSize: 12,
+    color: "#D5E4D5",
   },
 
   statsRow: {
     flexDirection: "row",
     gap: 12,
-    marginTop: 16,
+    marginTop: 14,
   },
 
   statCard: {
     flex: 1,
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    paddingVertical: 18,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "#E8EDE3",
+    paddingVertical: 16,
     alignItems: "center",
   },
 
+  statIcon: {
+    width: 37,
+    height: 37,
+    borderRadius: 12,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 9,
+  },
+
   statNumber: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#2563EB",
+    fontSize: 25,
+    fontWeight: "900",
+    color: "#183D30",
   },
 
   statLabel: {
     marginTop: 4,
-    fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#526253",
+  },
+
+  statDescription: {
+    marginTop: 2,
+    fontSize: 10,
+    color: "#94A397",
   },
 
   section: {
-    marginTop: 26,
+    marginTop: 25,
+  },
+
+  sectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+
+  sectionIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1E2A5A",
-    marginBottom: 12,
-  },
-
-  sectionTitleNoMargin: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1E2A5A",
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#183D30",
   },
 
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E8EDE3",
+    padding: 17,
+    marginTop: 12,
   },
 
   bio: {
-    fontSize: 15,
-    lineHeight: 23,
-    color: "#334155",
+    fontSize: 14,
+    lineHeight: 22,
+    color: "#526253",
   },
 
   reviewsHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 13,
   },
 
   reviewsSummary: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
+    backgroundColor: "#F0F3EA",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
 
   reviewsSummaryText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#1F2937",
+    fontSize: 13,
+    fontWeight: "900",
+    color: "#183D30",
   },
 
   reviewsSummaryCount: {
-    fontSize: 14,
-    color: "#64748B",
+    fontSize: 12,
+    color: "#718071",
+  },
+
+  emptyReviewsCard: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "#E8EDE3",
+    paddingHorizontal: 20,
+    paddingVertical: 27,
+  },
+
+  emptyReviewsIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "#E9EFDF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+
+  emptyReviewsTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#183D30",
+  },
+
+  emptyText: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 19,
+    color: "#879486",
+    textAlign: "center",
   },
 
   reviewCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 12,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "#E8EDE3",
+    padding: 16,
+    marginBottom: 11,
   },
 
   reviewTopRow: {
@@ -540,35 +765,35 @@ const styles = StyleSheet.create({
   },
 
   reviewerAvatar: {
-    width: 44,
-    height: 44,
+    width: 43,
+    height: 43,
     borderRadius: 22,
   },
 
   reviewerAvatarPlaceholder: {
-    width: 44,
-    height: 44,
+    width: 43,
+    height: 43,
     borderRadius: 22,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E9EFDF",
     alignItems: "center",
     justifyContent: "center",
   },
 
   reviewerInfo: {
-    marginLeft: 12,
+    marginLeft: 11,
     flex: 1,
   },
 
   reviewerName: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#183D30",
   },
 
   reviewDate: {
-    marginTop: 3,
-    fontSize: 12,
-    color: "#94A3B8",
+    marginTop: 4,
+    fontSize: 11,
+    color: "#94A397",
   },
 
   starsRow: {
@@ -579,51 +804,40 @@ const styles = StyleSheet.create({
   },
 
   reviewRating: {
-    marginLeft: 6,
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#64748B",
+    marginLeft: 5,
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#526253",
   },
 
   reviewComment: {
-    marginTop: 12,
-    fontSize: 15,
-    lineHeight: 22,
-    color: "#334155",
+    marginTop: 11,
+    fontSize: 13,
+    lineHeight: 21,
+    color: "#526253",
   },
 
   noComment: {
-    marginTop: 12,
-    fontSize: 14,
+    marginTop: 11,
+    fontSize: 12,
     fontStyle: "italic",
-    color: "#94A3B8",
+    color: "#94A397",
   },
 
   jobRow: {
     marginTop: 14,
-    paddingTop: 12,
+    paddingTop: 11,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: "#EEF1EA",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 7,
   },
 
   jobTitle: {
     flex: 1,
-    fontSize: 13,
-    color: "#64748B",
-  },
-
-  emptyReviews: {
-    alignItems: "center",
-    paddingVertical: 8,
-  },
-
-  emptyText: {
-    marginTop: 8,
-    fontSize: 15,
-    color: "#64748B",
-    textAlign: "center",
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#718071",
   },
 });
