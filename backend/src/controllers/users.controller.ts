@@ -7,7 +7,7 @@ import User from "../models/User";
 export const getPublicUserProfile = async (req: AuthRequest, res: Response) => {
   try {
     const user = await User.findById(req.params.id).select(
-      "firstName lastName avatar city bio createdAt",
+      "firstName lastName avatar city bio skills createdAt",
     );
 
     if (!user) {
@@ -32,6 +32,7 @@ export const getPublicUserProfile = async (req: AuthRequest, res: Response) => {
       avatar: user.avatar,
       city: user.city,
       bio: user.bio,
+      skills: user.skills ?? [],
       createdAt: user.createdAt,
 
       stats: {
